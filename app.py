@@ -6,6 +6,7 @@ from ki_motor import (
     agent_3_katalog_pruefung, berechne_neuen_heizkoerper_werte
 )
 from sap_connector import lade_sap_demo_oder_csv
+from pdf_bericht import erstelle_weg_protokoll_pdf
 
 PROJEKT_ID = "tlklzorrsbpeozvbhiva"
 SUPABASE_URL = f"https://{PROJEKT_ID}.supabase.co"
@@ -320,6 +321,15 @@ with tab_buero:
             type="primary",
             use_container_width=True
         )
+                pdf_bytes = erstelle_weg_protokoll_pdf(df)
+        st.download_button(
+            "📄 Montageprotokoll für Heizkostenverteiler (PDF) herunterladen",
+            data=pdf_bytes,
+            file_name="montageprotokoll_heizkostenverteiler.pdf",
+            mime="application/pdf",
+            use_container_width=True
+        )
+
     else:
         st.info("Noch keine Scans vorhanden.")
 
