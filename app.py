@@ -150,14 +150,12 @@ with tab_monteur:
                 with st.container(border=True):
                     st.markdown("### 🎯 Ergebnis der Foto-Prüfung:")
                     if match_wert >= 90.0:
-                        st.success(f"✅ **Heizkörper gefunden ({match_wert} % Übereinstimmung)!**\n\nErkannt: **{daten['typ']}** ({daten['bauhoehe_mm']} x {daten['baulaenge_mm']} mm) – Keine weitere Messung nötig.")
+                with st.container(border=True):
+                    st.markdown("### 🎯 Ergebnis der Foto-Prüfung:")
+                    if match_wert >= 90.0:
+                        st.success(f"✅ Heizkörper gefunden ({match_wert} %): {daten['typ']} ({daten['bauhoehe_mm']} x {daten['baulaenge_mm']} mm)")
                     else:
-                        st.warning(f"⚠️ **Unter 90 % Übereinstimmung ({match_wert} %)**\n\nBitte unten die genauen Maße & VisualTherm-Merkmale prüfen und ans Büro senden.")
-
-                else:
-                    st.warning(f"⚠️ **Unter 90 % Übereinstimmung ({match_wert} %)** – Bitte die Heizkörper-Maße und VisualTherm-Merkmale unten exakt angeben, damit das Büro den Typ anlegen kann!")
-
-            r1, r2, r3 = st.columns([2, 2, 1.3])
+                        st.warning(f"⚠️ Unter 90 % ({match_wert} %) – Bitte Maße unten prüfen und ans Büro senden.")
             raeume_liste = ["Wohnzimmer", "Schlafzimmer", "Kinderzimmer 1", "Kinderzimmer 2", "Küche", "Badezimmer", "Gäste-WC", "Flur / Diele", "Arbeitszimmer", "Esszimmer", "Keller", "Sonstiger Raum"]
             raum_bezeichnung = r1.selectbox("Raum", raeume_liste, index=raeume_liste.index(vorlage["raum_bezeichnung"]) if vorlage.get("raum_bezeichnung") in raeume_liste else 0)
             lagen_liste = ["Fenster links", "Fenster mitte", "Fenster rechts", "Außenwand", "Innenwand", "Nische", "Türseite"]
