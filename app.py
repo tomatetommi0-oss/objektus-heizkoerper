@@ -116,8 +116,8 @@ with tab_monteur:
         if "letzter_scan" in st.session_state:
             del st.session_state["letzter_scan"]
         if st.session_state["checkliste_offen"]:
-        vorlage = st.session_state["aktiver_raum_datensatz"]
-        st.divider()
+            vorlage = st.session_state["aktiver_raum_datensatz"]
+            st.divider()
         with st.container(border=True):
             c_head, c_close = st.columns([4, 1])
             c_head.subheader(f"📋 {vorlage.get('raum_bezeichnung', 'Raum')}")
