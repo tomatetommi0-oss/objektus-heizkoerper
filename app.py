@@ -232,74 +232,74 @@ with tab_monteur:
     with tab_buero:
         st.subheader("💻 Büro-Zentrale: Prüffälle (< 90 %) & DIN-Bewertung")
         if st.button("🔄 Daten vom Handy neu laden", use_container_width=True):
-        st.rerun()
-
-    df = lade_cloud_daten()
-    if not df.empty:
-        pruef_df = df[df["pruef_status"] == "Büro-Prüfung (<90%)"] if "pruef_status" in df.columns else pd.DataFrame()
-        if not pruef_df.empty:
-            st.warning(f"⚠️ **{len(pruef_df)} Heizkörper liegen unter 90 % Katalog-Übereinstimmung und warten auf menschliche Prüfung:**")
-            for _, row in pruef_df.iterrows():
-                with st.container(border=True):
-                    st.markdown(f"**Prüffall #{row['id']}:** {row['strasse_hausnr']} | {row['nutzeinheit_whg']} – **{row['raum_bezeichnung']}** (Trefferquote: {row.get('match_prozent', 0)} %)")
-                    st.write(f"Vom Monteur erfasst: **{row['typ']}** | Maße: **{row['bauhoehe_mm']} x {row['baulaenge_mm']} x {row['bautiefe_mm']} mm** | HKV: **{row['hkv_hersteller']}** | Notiz: *{row.get('notiz', '')}*")
-
-                    b1, b2, b3, b4 = st.columns(4)
-                    b_grp = b1.selectbox("Baugruppe", ["Plattenheizkörper", "Stahl-Gliederradiator", "Guss-Gliederradiator", "Röhrenradiator", "Badheizkörper", "Konvektor", "Design- & Vertikalheizkörper", "Sockel- & Heizleiste"], key=f"bg_{row['id']}")
-                    b_prof = b2.selectbox("Front", ["Profiliert", "Glatt"], key=f"bp_{row['id']}")
-                    b_lagen = b3.number_input("Lagen", 1, 6, 2, key=f"bl_{row['id']}")
-                    b_konv = b4.number_input("Konvektoren", 0, 3, 2, key=f"bk_{row['id']}")
-
-                    if st.button(f"✅ Neuen Heizkörper #{row['id']} anlegen, KQ/KC berechnen & freigeben", key=f"freigabe_{row['id']}", type="primary"):
-                        neu_calc = berechne_neuen_heizkoerper_werte(
-                            b_grp, f"{b_grp} ({b_lagen}L/{b_konv}K)",
-                            int(row["bauhoehe_mm"]), int(row["baulaenge_mm"]), int(row["bautiefe_mm"]),
-                            b_prof, b_lagen, b_konv, row["hkv_hersteller"]
-                        )
-                        supabase.table("gescannte_heizkoerper_sap").update({
-                            "typ": neu_calc["typ"],
-                            "leistung_75_65_20": neu_calc["leistung_75_65_20"],
-                            "leistung_55_45_20": neu_calc["leistung_55_45_20"],
-                            "kq_wert": neu_calc["kq_wert"],
-                            "kc_wert": neu_calc["kc_wert_richtwert"],
-                            "kt_wert": neu_calc["kt_wert_standard"],
-                            "k_ges_faktor": neu_calc["k_ges_einheitsskala"],
-                            "anzahl_hkv": neu_calc["anzahl_hkv_pflicht"],
-                            "montage_vorgabe": f"{neu_calc['montage_hoehe_vorgabe']} | {neu_calc['montage_breite_vorgabe']}",
-                            "pruef_status": "Manuell im Büro angelegt & freigegeben"
-                        }).eq("id", int(row["id"])).execute()
-                        st.success(f"Heizkörper #{row['id']} neu berechnet (KQ={neu_calc['kq_wert']}, KC={neu_calc['kc_wert_richtwert']}, K_Ges={neu_calc['k_ges_einheitsskala']}) und freigegeben!")
-                        st.rerun()
+            st.rerun()
+    
+        df = lade_cloud_daten()
+        if not df.empty:
+            pruef_df = df[df["pruef_status"] == "Büro-Prüfung (<90%)"] if "pruef_status" in df.columns else pd.DataFrame()
+            if not pruef_df.empty:
+                st.warning(f"⚠️ **{len(pruef_df)} Heizkörper liegen unter 90 % Katalog-Übereinstimmung und warten auf menschliche Prüfung:**")
+                for _, row in pruef_df.iterrows():
+                    with st.container(border=True):
+                        st.markdown(f"**Prüffall #{row['id']}:** {row['strasse_hausnr']} | {row['nutzeinheit_whg']} – **{row['raum_bezeichnung']}** (Trefferquote: {row.get('match_prozent', 0)} %)")
+                        st.write(f"Vom Monteur erfasst: **{row['typ']}** | Maße: **{row['bauhoehe_mm']} x {row['baulaenge_mm']} x {row['bautiefe_mm']} mm** | HKV: **{row['hkv_hersteller']}** | Notiz: *{row.get('notiz', '')}*")
+    
+                        b1, b2, b3, b4 = st.columns(4)
+                        b_grp = b1.selectbox("Baugruppe", ["Plattenheizkörper", "Stahl-Gliederradiator", "Guss-Gliederradiator", "Röhrenradiator", "Badheizkörper", "Konvektor", "Design- & Vertikalheizkörper", "Sockel- & Heizleiste"], key=f"bg_{row['id']}")
+                        b_prof = b2.selectbox("Front", ["Profiliert", "Glatt"], key=f"bp_{row['id']}")
+                        b_lagen = b3.number_input("Lagen", 1, 6, 2, key=f"bl_{row['id']}")
+                        b_konv = b4.number_input("Konvektoren", 0, 3, 2, key=f"bk_{row['id']}")
+    
+                        if st.button(f"✅ Neuen Heizkörper #{row['id']} anlegen, KQ/KC berechnen & freigeben", key=f"freigabe_{row['id']}", type="primary"):
+                            neu_calc = berechne_neuen_heizkoerper_werte(
+                                b_grp, f"{b_grp} ({b_lagen}L/{b_konv}K)",
+                                int(row["bauhoehe_mm"]), int(row["baulaenge_mm"]), int(row["bautiefe_mm"]),
+                                b_prof, b_lagen, b_konv, row["hkv_hersteller"]
+                            )
+                            supabase.table("gescannte_heizkoerper_sap").update({
+                                "typ": neu_calc["typ"],
+                                "leistung_75_65_20": neu_calc["leistung_75_65_20"],
+                                "leistung_55_45_20": neu_calc["leistung_55_45_20"],
+                                "kq_wert": neu_calc["kq_wert"],
+                                "kc_wert": neu_calc["kc_wert_richtwert"],
+                                "kt_wert": neu_calc["kt_wert_standard"],
+                                "k_ges_faktor": neu_calc["k_ges_einheitsskala"],
+                                "anzahl_hkv": neu_calc["anzahl_hkv_pflicht"],
+                                "montage_vorgabe": f"{neu_calc['montage_hoehe_vorgabe']} | {neu_calc['montage_breite_vorgabe']}",
+                                "pruef_status": "Manuell im Büro angelegt & freigegeben"
+                            }).eq("id", int(row["id"])).execute()
+                            st.success(f"Heizkörper #{row['id']} neu berechnet (KQ={neu_calc['kq_wert']}, KC={neu_calc['kc_wert_richtwert']}, K_Ges={neu_calc['k_ges_einheitsskala']}) und freigegeben!")
+                            st.rerun()
+            else:
+                st.success("✅ Alle erfassten Heizkörper sind geprüft und freigegeben!")
+    
+            st.divider()
+            m1, m2, m3, m4 = st.columns(4)
+            m1.metric("Heizkörper", f"{len(df)} Stk.")
+            m2.metric("Gesamtleistung", f"{round(df['leistung_75_65_20'].sum() / 1000, 2)} kW")
+            m3.metric("Erfasste Fläche", f"{round(df['qm_raum'].sum(), 1)} m²")
+            m4.metric("HKV gesamt", f"{int(df['anzahl_hkv'].sum())} Stk.")
+    
+            st.dataframe(df, use_container_width=True)
+    
+            csv = df.to_csv(index=False, sep=";").encode("utf-8-sig")
+            st.download_button(
+                "📥 SAP Business One Import-Datei (CSV) herunterladen",
+                data=csv,
+                file_name="sap_b1_freigegebene_heizkoerper.csv",
+                mime="text/csv",
+                type="primary",
+                use_container_width=True
+            )
         else:
-            st.success("✅ Alle erfassten Heizkörper sind geprüft und freigegeben!")
-
-        st.divider()
-        m1, m2, m3, m4 = st.columns(4)
-        m1.metric("Heizkörper", f"{len(df)} Stk.")
-        m2.metric("Gesamtleistung", f"{round(df['leistung_75_65_20'].sum() / 1000, 2)} kW")
-        m3.metric("Erfasste Fläche", f"{round(df['qm_raum'].sum(), 1)} m²")
-        m4.metric("HKV gesamt", f"{int(df['anzahl_hkv'].sum())} Stk.")
-
-        st.dataframe(df, use_container_width=True)
-
-        csv = df.to_csv(index=False, sep=";").encode("utf-8-sig")
-        st.download_button(
-            "📥 SAP Business One Import-Datei (CSV) herunterladen",
-            data=csv,
-            file_name="sap_b1_freigegebene_heizkoerper.csv",
-            mime="text/csv",
-            type="primary",
-            use_container_width=True
-        )
-    else:
-        st.info("Noch keine Scans vorhanden.")
-
-with tab_sap:
-    st.subheader("🔗 SAP Business One Verortungs-Import")
-    sap_csv = st.file_uploader("SAP Equipment-Export (CSV) hochladen", type=["csv"])
-    if sap_csv:
-        st.session_state["sap_liste"] = lade_sap_demo_oder_csv(sap_csv)
-        st.success(f"✅ {len(st.session_state['sap_liste'])} Verortungen geladen!")
-
-
-
+            st.info("Noch keine Scans vorhanden.")
+    
+    with tab_sap:
+        st.subheader("🔗 SAP Business One Verortungs-Import")
+        sap_csv = st.file_uploader("SAP Equipment-Export (CSV) hochladen", type=["csv"])
+        if sap_csv:
+            st.session_state["sap_liste"] = lade_sap_demo_oder_csv(sap_csv)
+            st.success(f"✅ {len(st.session_state['sap_liste'])} Verortungen geladen!")
+    
+    
+    
