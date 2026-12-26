@@ -4,4 +4,4 @@ pydantic
 pillow
 pandas
 requests
-supabas
+supabase
