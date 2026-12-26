@@ -96,7 +96,6 @@ with tab_monteur:
             basis_info = whg_geraete[0]
 
     st.markdown("### 2️⃣ Räume in dieser Wohnung")
-    st.markdown("### 2️⃣ Räume in dieser Wohnung")
     for g in whg_geraete:
         ist_erledigt = g["sap_equipment_id"] in erledigte_ids
         c1, c2 = st.columns([3.2, 1.3])
