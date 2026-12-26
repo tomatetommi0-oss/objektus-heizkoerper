@@ -229,9 +229,9 @@ with tab_monteur:
                             st.error("⚠️ Supabase hat keine Daten zurückgegeben. Bitte SQL-Rechte prüfen!")
                     except Exception as speicher_fehler:
                         st.error(f"❌ Speichern fehlgeschlagen: {speicher_fehler}")
-        with tab_buero:
-    st.subheader("💻 Büro-Zentrale: Prüffälle (< 90 %) & DIN-Bewertung")
-    if st.button("🔄 Daten vom Handy neu laden", use_container_width=True):
+    with tab_buero:
+        st.subheader("💻 Büro-Zentrale: Prüffälle (< 90 %) & DIN-Bewertung")
+        if st.button("🔄 Daten vom Handy neu laden", use_container_width=True):
         st.rerun()
 
     df = lade_cloud_daten()
