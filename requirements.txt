@@ -5,4 +5,4 @@ pillow
 pandas
 requests
 supabase
-pdf_bericht
+fpdf2
