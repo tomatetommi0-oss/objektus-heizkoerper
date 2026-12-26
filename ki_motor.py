@@ -21,35 +21,28 @@ def bild_optimieren(bild_bytes: bytes) -> bytes:
     return ausgabe.getvalue()
 
 class VisionErgebnis(BaseModel):
-    heizkoerper_gruppe: str = Field(description="Plattenheizkörper, Gliederradiator, Badheizkörper oder Röhrenradiator")
-    typ_erkannt: str = Field(description="Exakter Typ, z.B. Typ 10, Typ 11, Typ 20, Typ 21, Typ 22, Typ 33, Bad-Sprossen oder z.B. 12 Glieder")
+    heizkoerper_gruppe: str = Field(description="Plattenheizkörper, Stahl-Gliederradiator, Guss-Gliederradiator, Röhrenradiator, Badheizkörper, Konvektor, Design- & Vertikalheizkörper oder Sockel- & Heizleiste")
+    typ_erkannt: str = Field(description="Exakter Typ, z.B. Typ 10, Typ 11, Typ 20, Typ 21, Typ 22, Typ 30, Typ 33, Bad-Sprossen oder z.B. 12 Glieder")
     sicken_anzahl: int = Field(description="Gesamtanzahl der vertikalen Sicken oder Glieder auf der kompletten Breite")
     front_beschaffenheit: str = Field(description="Profiliert oder Glatt")
-    geschaetzte_hoehe_mm: int = Field(description="Geschätzte Bauhöhe in mm (gängig: 300, 400, 500, 555, 600, 800, 900, 1200, 1500, 1800)")
-    hkv_auf_bild_erkannt: str = Field(description="Engelmann, Qundis, Allmess, Sonstiger oder Keiner sichtbar")
+    anzahl_lagen: int = Field(description="Anzahl der Platten oder Säulen (1 bis 6)")
+    anzahl_konvektoren: int = Field(description="Anzahl der Konvektor-Wärmeleitbleche (0 bis 3)")
+    geschaetzte_hoehe_mm: int = Field(description="Geschätzte Bauhöhe in mm")
+    geschaetzte_tiefe_mm: int = Field(description="Geschätzte Bautiefe in mm")
     hinweis_zulaessigkeit: str = Field(description="Warnung falls Gebläsekonvektor, Fußbodenheizung oder Verkleidung sichtbar, sonst 'Unauffällig'")
-    begruendung: str = Field(description="Kurze fachliche Erklärung der Erkennung")
+    begruendung: str = Field(description="Kurze fachliche Erklärung der VisualTherm-Merkmale")
 
 def agent_1_vision(bilder_bytes: list[bytes]) -> VisionErgebnis:
     api_key = get_api_key()
-    if not api_key:
-        raise ValueError("Kein GEMINI_API_KEY in den Streamlit Secrets gefunden!")
-
     client = genai.Client(api_key=api_key)
     inhalte = [
-        "Du bist ein zertifizierter Fachmann für Heizungstechnik (DIN EN 442) und Heizkostenabrechnung (DIN EN 834 / VisualTherm). "
-        "Analysiere den Heizkörper auf diesen Bildern. Bestimme die Gruppe, den Typ (z.B. Typ 22), "
-        "zähle alle vertikalen Sicken (ca. 33,3 mm Abstand) bzw. Glieder, schätze die Bauhöhe (555 mm Austauschmaß vs. 600 mm) "
-        "und prüfe, ob ein Heizkostenverteiler (Engelmann, Qundis, Allmess) montiert ist."
+        "Du bist ein zertifizierter Fachmann für Heizungstechnik (DIN EN 442) und VisualTherm-Heizkörpererkennung (DIN EN 834). "
+        "Bestimme Gruppe, Typ, Lagen/Platten, Konvektorbleche, Profilierung (Profiliert/Glatt), Sicken-/Gliederanzahl, Bauhöhe und Bautiefe."
     ]
     for b in bilder_bytes:
         inhalte.append(types.Part.from_bytes(data=b, mime_type="image/jpeg"))
 
-    # Probiert nacheinander die stabilsten Modelle durch, falls eines gesperrt oder ausgelastet ist
-    modelle = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-3.5-flash-lite", "gemini-1.5-flash"]
-    letzter_fehler = None
-
-    for modell_name in modelle:
+    for modell_name in ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-3.5-flash-lite"]:
         try:
             response = client.models.generate_content(
                 model=modell_name,
@@ -64,62 +57,122 @@ def agent_1_vision(bilder_bytes: list[bytes]) -> VisionErgebnis:
         except Exception as e:
             letzter_fehler = e
             continue
-
-    raise RuntimeError(f"Alle KI-Modelle meldeten einen Fehler. Letzte Meldung: {letzter_fehler}")
+    raise RuntimeError(f"KI-Analyse fehlgeschlagen: {letzter_fehler}")
 
 def agent_2_geometer(vision: VisionErgebnis) -> dict:
-    if vision.heizkoerper_gruppe == "Gliederradiator":
-        berechnete_laenge = vision.sicken_anzahl * 50
-    elif vision.heizkoerper_gruppe == "Röhrenradiator":
-        berechnete_laenge = vision.sicken_anzahl * 46
-    elif vision.heizkoerper_gruppe == "Badheizkörper":
-        berechnete_laenge = 500
+    if "Gliederradiator" in vision.heizkoerper_gruppe:
+        laenge = vision.sicken_anzahl * 50
+    elif "Röhrenradiator" in vision.heizkoerper_gruppe:
+        laenge = vision.sicken_anzahl * 46
+    elif "Badheizkörper" in vision.heizkoerper_gruppe:
+        laenge = 500
     elif vision.sicken_anzahl > 0:
-        berechnete_laenge = round(vision.sicken_anzahl * 33.3 + 20)
+        laenge = round(vision.sicken_anzahl * 33.3 + 20)
     else:
-        berechnete_laenge = 1000
-    return {"bauhoehe_mm": vision.geschaetzte_hoehe_mm, "berechnete_laenge_mm": berechnete_laenge}
+        laenge = 1000
+    return {
+        "bauhoehe_mm": vision.geschaetzte_hoehe_mm,
+        "berechnete_laenge_mm": laenge,
+        "bautiefe_mm": vision.geschaetzte_tiefe_mm or 100
+    }
 
-def agent_3_datenbank(typ: str, hoehe: int, laenge: int, profilierung: str, hkv_hersteller: str, gruppe: str = "Plattenheizkörper"):
+def berechne_match_score(kandidat: dict, gruppe: str, hoehe: int, laenge: int, tiefe: int, prof: str, lagen: int, konv: int) -> float:
+    score = 100.0
+    if kandidat["heizkoerper_gruppe"] != gruppe:
+        score -= 35.0
+    if kandidat["profilierung"] != prof:
+        score -= 10.0
+    if kandidat.get("anzahl_platten") and int(kandidat["anzahl_platten"]) != lagen:
+        score -= 15.0
+    if kandidat.get("anzahl_konvektoren") is not None and int(kandidat["anzahl_konvektoren"]) != konv:
+        score -= 10.0
+
+    diff_h = abs(kandidat["bauhoehe_mm"] - hoehe) / max(hoehe, 1)
+    diff_l = abs(kandidat["baulaenge_mm"] - laenge) / max(laenge, 1)
+    diff_t = abs(kandidat["bautiefe_mm"] - tiefe) / max(tiefe, 1)
+    score -= (diff_h * 45.0) + (diff_l * 45.0) + (diff_t * 15.0)
+    return round(max(0.0, min(100.0, score)), 1)
+
+def agent_3_katalog_pruefung(gruppe: str, typ: str, hoehe: int, laenge: int, tiefe: int, profilierung: str, lagen: int, konvektoren: int, hkv_hersteller: str) -> dict:
+    """Prüft die Übereinstimmung im Katalog (0-100 %) und berechnet vorläufige Werte."""
     conn = sqlite3.connect("heizkoerper.db")
     conn.row_factory = sqlite3.Row
     cursor = conn.cursor()
 
-    cursor.execute("""
-        SELECT * FROM heizkoerper_katalog 
-        WHERE typ = ? AND profilierung = ?
-        ORDER BY (ABS(bauhoehe_mm - ?) * 2 + ABS(baulaenge_mm - ?)) ASC
-        LIMIT 1
-    """, (typ, profilierung, hoehe, laenge))
-    treffer = cursor.fetchone()
+    cursor.execute("SELECT * FROM heizkoerper_katalog WHERE heizkoerper_gruppe = ?", (gruppe,))
+    kandidaten = [dict(row) for row in cursor.fetchall()]
 
-    if not treffer:
-        cursor.execute("""
-            SELECT * FROM heizkoerper_katalog 
-            WHERE heizkoerper_gruppe LIKE ?
-            ORDER BY (ABS(bauhoehe_mm - ?) * 2 + ABS(baulaenge_mm - ?)) ASC
-            LIMIT 1
-        """, (f"%{gruppe}%", hoehe, laenge))
-        treffer = cursor.fetchone()
+    bester_kandidat = None
+    bester_score = 0.0
+    for k in kandidaten:
+        s = berechne_match_score(k, gruppe, hoehe, laenge, tiefe, profilierung, lagen, konvektoren)
+        if s > bester_score:
+            bester_score = s
+            bester_kandidat = k
 
     cursor.execute("SELECT * FROM hkv_geraete_profile WHERE hkv_hersteller = ?", (hkv_hersteller,))
     hkv_profil = cursor.fetchone()
+    hp = dict(hkv_profil) if hkv_profil else None
     conn.close()
 
-    if not treffer:
-        return None
+    if bester_kandidat and bester_score >= 90.0:
+        daten = bester_kandidat
+        daten["match_prozent"] = bester_score
+    else:
+        daten = berechne_neuen_heizkoerper_werte(gruppe, typ, hoehe, laenge, tiefe, profilierung, lagen, konvektoren, hkv_hersteller)
+        daten["match_prozent"] = bester_score
+        return daten
 
-    daten = dict(treffer)
-    if hkv_profil:
-        hp = dict(hkv_profil)
+    if hp:
         if daten["heizkoerper_gruppe"] == "Plattenheizkörper":
             kc = hp["kc_korrektur_platte_prof"] if daten["profilierung"] == "Profiliert" else hp["kc_korrektur_platte_glatt"]
-        elif daten["heizkoerper_gruppe"] == "Gliederradiator":
+        elif "Gliederradiator" in daten["heizkoerper_gruppe"]:
             kc = hp["kc_korrektur_rippe"]
         else:
             kc = hp["kc_korrektur_bad_roehre"]
-
         daten["kc_wert_richtwert"] = kc
         daten["k_ges_einheitsskala"] = round(daten["kq_wert"] * kc * daten["kt_wert_standard"], 4)
-        daten["hkv_hinweis"] = hp["hinweis_zuordnung"]
     return daten
+
+def berechne_neuen_heizkoerper_werte(gruppe: str, typ: str, hoehe: int, laenge: int, tiefe: int, profilierung: str, lagen: int, konvektoren: int, hkv_hersteller: str) -> dict:
+    """Physikalische Neuberechnung nach DIN EN 442 & DIN EN 834 (für Büro-Freigabe)."""
+    basis_watt_pro_meter = (lagen * 520) + (konvektoren * 340)
+    if "Guss" in gruppe:
+        basis_watt_pro_meter = round(basis_watt_pro_meter * 1.12)
+    elif "Bad" in gruppe:
+        basis_watt_pro_meter = 550
+    elif "Konvektor" in gruppe:
+        basis_watt_pro_meter = 1450
+
+    w75 = round(basis_watt_pro_meter * ((hoehe / 600.0) ** 0.85) * (laenge / 1000.0))
+    w55 = round(w75 * 0.51)
+
+    if gruppe in ["Stahl-Gliederradiator", "Guss-Gliederradiator", "Röhrenradiator"] and laenge > 2000:
+        hkv = 2
+        m_b = "2 Geräte: je 25 % und 75 % der Baulänge"
+    elif laenge > 4000:
+        hkv = 2
+        m_b = "2 Geräte: je 25 % und 75 % der Baulänge"
+    else:
+        hkv = 1
+        m_b = "1 Gerät: 50 % (horizontal mittig)"
+
+    m_h = "50 % Bauhöhe (vertikal mittig, da < 410 mm)" if hoehe < 410 else "75 % Bauhöhe (oberes Drittel)"
+    kq = round((w75 / 1000.0) / hkv, 4)
+
+    kc = 1.16 if profilierung == "Profiliert" else 1.22
+    if hkv_hersteller == "Engelmann":
+        kc -= 0.01
+    elif hkv_hersteller == "Allmess":
+        kc += 0.01
+
+    kt = 1.0000
+    k_ges = round(kq * kc * kt, 4)
+    return {
+        "typ": typ, "bauhoehe_mm": hoehe, "baulaenge_mm": laenge, "bautiefe_mm": tiefe,
+        "leistung_75_65_20": w75, "leistung_55_45_20": w55,
+        "heizkoerper_gruppe": gruppe, "profilierung": profilierung,
+        "kq_wert": kq, "kc_wert_richtwert": round(kc, 3), "kt_wert_standard": kt,
+        "k_ges_einheitsskala": k_ges, "anzahl_hkv_pflicht": hkv,
+        "montage_hoehe_vorgabe": m_h, "montage_breite_vorgabe": m_b
+    }
