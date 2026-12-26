@@ -1,11 +1,15 @@
 import io
+import os
 import sqlite3
+import streamlit as st
 from PIL import Image
 from google import genai
 from google.genai import types
 from pydantic import BaseModel, Field
 
-API_KEY = "AQ.Ab8RN6LOsOiujI42QDx8RiltzC3vLayIc1DtaHNpLq7GVSHGsw"
+def get_api_key() -> str:
+    key = st.secrets.get("GEMINI_API_KEY", os.environ.get("GEMINI_API_KEY", ""))
+    return str(key).strip().strip('"').strip("'")
 
 def bild_optimieren(bild_bytes: bytes) -> bytes:
     img = Image.open(io.BytesIO(bild_bytes))
@@ -27,7 +31,11 @@ class VisionErgebnis(BaseModel):
     begruendung: str = Field(description="Kurze fachliche Erklärung der Erkennung")
 
 def agent_1_vision(bilder_bytes: list[bytes]) -> VisionErgebnis:
-    client = genai.Client(api_key=API_KEY)
+    api_key = get_api_key()
+    if not api_key:
+        raise ValueError("Kein GEMINI_API_KEY in den Streamlit Secrets gefunden!")
+
+    client = genai.Client(api_key=api_key)
     inhalte = [
         "Du bist ein zertifizierter Fachmann für Heizungstechnik (DIN EN 442) und Heizkostenabrechnung (DIN EN 834 / VisualTherm). "
         "Analysiere den Heizkörper auf diesen Bildern. Bestimme die Gruppe, den Typ (z.B. Typ 22), "
@@ -37,16 +45,27 @@ def agent_1_vision(bilder_bytes: list[bytes]) -> VisionErgebnis:
     for b in bilder_bytes:
         inhalte.append(types.Part.from_bytes(data=b, mime_type="image/jpeg"))
 
-    response = client.models.generate_content(
-        model="gemini-3.5-flash-lite",
-        contents=inhalte,
-        config=types.GenerateContentConfig(
-            response_mime_type="application/json",
-            response_schema=VisionErgebnis,
-            temperature=0.1,
-        ),
-    )
-    return response.parsed
+    # Probiert nacheinander die stabilsten Modelle durch, falls eines gesperrt oder ausgelastet ist
+    modelle = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-3.5-flash-lite", "gemini-1.5-flash"]
+    letzter_fehler = None
+
+    for modell_name in modelle:
+        try:
+            response = client.models.generate_content(
+                model=modell_name,
+                contents=inhalte,
+                config=types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                    response_schema=VisionErgebnis,
+                    temperature=0.1,
+                ),
+            )
+            return response.parsed
+        except Exception as e:
+            letzter_fehler = e
+            continue
+
+    raise RuntimeError(f"Alle KI-Modelle meldeten einen Fehler. Letzte Meldung: {letzter_fehler}")
 
 def agent_2_geometer(vision: VisionErgebnis) -> dict:
     if vision.heizkoerper_gruppe == "Gliederradiator":
@@ -61,11 +80,11 @@ def agent_2_geometer(vision: VisionErgebnis) -> dict:
         berechnete_laenge = 1000
     return {"bauhoehe_mm": vision.geschaetzte_hoehe_mm, "berechnete_laenge_mm": berechnete_laenge}
 
-def agent_3_datenbank(typ: str, hoehe: int, laenge: int, profilierung: str, hkv_hersteller: str):
+def agent_3_datenbank(typ: str, hoehe: int, laenge: int, profilierung: str, hkv_hersteller: str, gruppe: str = "Plattenheizkörper"):
     conn = sqlite3.connect("heizkoerper.db")
     conn.row_factory = sqlite3.Row
     cursor = conn.cursor()
-    
+
     cursor.execute("""
         SELECT * FROM heizkoerper_katalog 
         WHERE typ = ? AND profilierung = ?
@@ -73,14 +92,23 @@ def agent_3_datenbank(typ: str, hoehe: int, laenge: int, profilierung: str, hkv_
         LIMIT 1
     """, (typ, profilierung, hoehe, laenge))
     treffer = cursor.fetchone()
-    
+
+    if not treffer:
+        cursor.execute("""
+            SELECT * FROM heizkoerper_katalog 
+            WHERE heizkoerper_gruppe LIKE ?
+            ORDER BY (ABS(bauhoehe_mm - ?) * 2 + ABS(baulaenge_mm - ?)) ASC
+            LIMIT 1
+        """, (f"%{gruppe}%", hoehe, laenge))
+        treffer = cursor.fetchone()
+
     cursor.execute("SELECT * FROM hkv_geraete_profile WHERE hkv_hersteller = ?", (hkv_hersteller,))
     hkv_profil = cursor.fetchone()
     conn.close()
-    
+
     if not treffer:
         return None
-        
+
     daten = dict(treffer)
     if hkv_profil:
         hp = dict(hkv_profil)
@@ -90,7 +118,7 @@ def agent_3_datenbank(typ: str, hoehe: int, laenge: int, profilierung: str, hkv_
             kc = hp["kc_korrektur_rippe"]
         else:
             kc = hp["kc_korrektur_bad_roehre"]
-            
+
         daten["kc_wert_richtwert"] = kc
         daten["k_ges_einheitsskala"] = round(daten["kq_wert"] * kc * daten["kt_wert_standard"], 4)
         daten["hkv_hinweis"] = hp["hinweis_zuordnung"]
