@@ -58,6 +58,9 @@ def lade_cloud_daten() -> pd.DataFrame:
 with tab_monteur:
     sap_eintraege = st.session_state["sap_liste"]
     erledigte_df = lade_cloud_daten()
+    cloud_ids = set(erledigte_df["sap_equipment_id"].dropna().tolist()) if not erledigte_df.empty else set()
+    erledigte_ids = cloud_ids.union(st.session_state.get("erledigte_session", set()))
+
     erledigte_df = lade_cloud_daten()
     cloud_ids = set(erledigte_df["sap_equipment_id"].dropna().tolist()) if not erledigte_df.empty else set()
     with st.container(border=True):
