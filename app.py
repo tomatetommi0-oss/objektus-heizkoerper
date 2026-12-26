@@ -339,7 +339,7 @@ with tab_monteur:
                 "Wohnung leerstehend / Baustelle"
             ]
         )
-                klingel_foto = st.file_uploader("📸 Pflicht-Beweisfoto vom Klingelschild / Türschild aufnehmen", type=["jpg", "jpeg", "png"], key="klingel_uploader")
+        klingel_foto = st.file_uploader("📸 Pflicht-Beweisfoto vom Klingelschild / Türschild aufnehmen", type=["jpg", "jpeg", "png"], key="klingel_uploader")
         fehl_notiz = st.text_input("Zusatz-Hinweis (optional)", key="fehl_notiz_input")
 
         if st.button("📌 Klingelschild prüfen & Fehltermin speichern", type="primary", use_container_width=True):
