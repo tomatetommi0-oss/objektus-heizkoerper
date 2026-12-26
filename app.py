@@ -189,7 +189,7 @@ with tab_monteur:
         if "letzter_scan" in st.session_state:
             del st.session_state["letzter_scan"]
         st.rerun()
-            if st.session_state["checkliste_offen"]:
+    if st.session_state["checkliste_offen"]:
         vorlage = st.session_state["aktiver_raum_datensatz"]
         st.divider()
         with st.container(border=True):
