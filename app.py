@@ -7,7 +7,8 @@ from ki_motor import (
 )
 from sap_connector import lade_sap_demo_oder_csv
 
-SUPABASE_URL = "https://supabase.co"
+PROJEKT_ID = "tlklzorrsbpeozvbhiva"
+SUPABASE_URL = f"https://{PROJEKT_ID}.supabase.co"
 SUPABASE_KEY = "sb_publishable_l6ftIWzsxD-PCHKt7DPhGA_RBqD6ha4"
 
 st.set_page_config(page_title="Objektus Heizkörper-Scanner", page_icon="◐", layout="centered")
@@ -217,11 +218,17 @@ with tab_monteur:
                         "match_prozent": float(final_match),
                         "pruef_status": status_text
                     }
-                    supabase.table("gescannte_heizkoerper_sap").insert(neuer_eintrag).execute()
-                    del st.session_state["letzter_scan"]
-                    st.session_state["checkliste_offen"] = False
-                    st.toast("Erfolgreich ans Büro übertragen!", icon="✅")
-                    st.rerun()
+                    try:
+                        res = supabase.table("gescannte_heizkoerper_sap").insert(neuer_eintrag).execute()
+                        if res.data:
+                            del st.session_state["letzter_scan"]
+                            st.session_state["checkliste_offen"] = False
+                            st.success(f"✅ Gespeichert unter ID #{res.data[0]['id']}! Jetzt im Büro sichtbar.")
+                            st.rerun()
+                        else:
+                            st.error("⚠️ Supabase hat keine Daten zurückgegeben. Bitte SQL-Rechte prüfen!")
+                    except Exception as speicher_fehler:
+                        st.error(f"❌ Speichern fehlgeschlagen: {speicher_fehler}")
 with tab_buero:
     st.subheader("💻 Büro-Zentrale: Prüffälle (< 90 %) & DIN-Bewertung")
     if st.button("🔄 Daten vom Handy neu laden", use_container_width=True):
