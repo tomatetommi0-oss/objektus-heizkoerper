@@ -62,7 +62,7 @@ with tab_monteur:
     sap_eintraege = st.session_state["sap_liste"]
     erledigte_df = lade_cloud_daten()
     cloud_ids = set(erledigte_df["sap_equipment_id"].dropna().tolist()) if not erledigte_df.empty else set()
-        with st.container(border=True):
+    with st.container(border=True):
         st.markdown("### 1️⃣ Liegenschaft (SAP-Vorgabe)")
         liegenschaften = sorted(list(set(
             f"{e['liegenschafts_nr']} | {e['strasse_hausnr']}, {e['plz_ort']}"
