@@ -115,7 +115,7 @@ with tab_monteur:
         st.session_state["checkliste_offen"] = True
         if "letzter_scan" in st.session_state:
             del st.session_state["letzter_scan"]
-    if st.session_state["checkliste_offen"]:
+                if st.session_state["checkliste_offen"]:
         vorlage = st.session_state["aktiver_raum_datensatz"]
         st.divider()
         with st.container(border=True):
@@ -147,7 +147,7 @@ with tab_monteur:
                 vision = st.session_state["letzter_scan"]["vision"]
                 daten = st.session_state["letzter_scan"]["daten"]
                 match_wert = daten.get("match_prozent", 0.0)
-
+                st.markdown("### 🎯 Ergebnis der Prüfung:")
                 if match_wert >= 90.0:
                     st.success(f"✅ **Katalog-Treffer: {match_wert} %** ({daten['typ']} – {daten['bauhoehe_mm']} x {daten['baulaenge_mm']} mm). Keine weitere Messung nötig!")
                 else:
@@ -229,7 +229,7 @@ with tab_monteur:
                             st.error("⚠️ Supabase hat keine Daten zurückgegeben. Bitte SQL-Rechte prüfen!")
                     except Exception as speicher_fehler:
                         st.error(f"❌ Speichern fehlgeschlagen: {speicher_fehler}")
-with tab_buero:
+                        with tab_buero:
     st.subheader("💻 Büro-Zentrale: Prüffälle (< 90 %) & DIN-Bewertung")
     if st.button("🔄 Daten vom Handy neu laden", use_container_width=True):
         st.rerun()
@@ -300,3 +300,5 @@ with tab_sap:
     if sap_csv:
         st.session_state["sap_liste"] = lade_sap_demo_oder_csv(sap_csv)
         st.success(f"✅ {len(st.session_state['sap_liste'])} Verortungen geladen!")
+
+
