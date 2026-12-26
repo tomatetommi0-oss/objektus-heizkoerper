@@ -1,3 +1,5 @@
+SUPABASE_URL = "https://supabase.co"
+SUPABASE_KEY = "sb_publishable_l6ftIWzsxD-PCHKt7DPhGA_RBqD6ha4"
 import sqlite3
 import pandas as pd
 import streamlit as st
