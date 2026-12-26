@@ -23,6 +23,18 @@ def get_supabase():
 supabase = get_supabase()
 
 st.markdown("""
+<style>
+div.stButton > button[kind="primary"] {
+    background-color: #183868 !important;
+    border-color: #183868 !important;
+    color: #FFFFFF !important;
+}
+div.stButton > button[kind="primary"]:hover {
+    background-color: #244F8F !important;
+    border-color: #244F8F !important;
+    color: #FFFFFF !important;
+}
+</style>
 <div style="display: flex; align-items: center; gap: 16px; margin-bottom: 10px; padding-top: 6px;">
     <svg width="52" height="52" viewBox="0 0 100 100" fill="none" xmlns="http://w3.org">
         <path d="M 55 10 A 40 40 0 0 0 10 50" stroke="#183868" stroke-width="6.5" stroke-linecap="butt"/>
