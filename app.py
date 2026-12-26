@@ -62,7 +62,7 @@ with tab_monteur:
     cloud_ids = set(erledigte_df["sap_equipment_id"].dropna().tolist()) if not erledigte_df.empty else set()
     erledigte_ids = cloud_ids.union(st.session_state.get("erledigte_session", set()))
 
-        liegenschaften = sorted(list(set(
+    liegenschaften = sorted(list(set(
             f"{e['liegenschafts_nr']} | {e['strasse_hausnr']}, {e['plz_ort']}"
             for e in sap_eintraege
         )))
