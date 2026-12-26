@@ -312,7 +312,7 @@ with tab_buero:
 
         st.dataframe(df, use_container_width=True)
 
-        csv = df.to_csv(index=False, sep=";").encode("utf-8-sig")
+                csv = df.to_csv(index=False, sep=";").encode("utf-8-sig")
         st.download_button(
             "📥 SAP Business One Import-Datei (CSV) herunterladen",
             data=csv,
@@ -321,13 +321,18 @@ with tab_buero:
             type="primary",
             use_container_width=True
         )
-                pdf_bytes = erstelle_weg_protokoll_pdf(df)
+
+        pdf_bytes = erstelle_weg_protokoll_pdf(df)
         st.download_button(
             "📄 Montageprotokoll für Heizkostenverteiler (PDF) herunterladen",
             data=pdf_bytes,
             file_name="montageprotokoll_heizkostenverteiler.pdf",
             mime="application/pdf",
             use_container_width=True
+        )
+    else:
+        st.info("Noch keine Scans vorhanden.")
+
         )
 
     else:
