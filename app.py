@@ -1,9 +1,11 @@
+from datetime import datetime
 import pandas as pd
 import streamlit as st
 from supabase import create_client
 from ki_motor import (
     bild_optimieren, agent_1_vision, agent_2_geometer,
-    agent_3_katalog_pruefung, berechne_neuen_heizkoerper_werte
+    agent_3_katalog_pruefung, berechne_neuen_heizkoerper_werte,
+    agent_klingelschild_pruefung
 )
 from sap_connector import lade_sap_demo_oder_csv
 from pdf_bericht import erstelle_weg_protokoll_pdf
@@ -30,7 +32,7 @@ st.markdown("""
     </svg>
     <div>
         <h1 style="margin: 0; font-size: 1.85rem; font-weight: 700; color: #183868; letter-spacing: -0.5px; line-height: 1.1;">Heizkörper- & HKV-Erfassung</h1>
-        <span style="font-size: 0.85rem; color: #5A6A7E;">Monteur-Erfassung & Büro-Zentrale • DIN EN 834</span>
+        <span style="font-size: 0.85rem; color: #5A6A7E;">WEG-Struktur • Monteur & Büro-Zentrale • DIN EN 834</span>
     </div>
 </div>
 """, unsafe_allow_html=True)
@@ -62,44 +64,101 @@ with tab_monteur:
     cloud_ids = set(erledigte_df["sap_equipment_id"].dropna().tolist()) if not erledigte_df.empty else set()
     erledigte_ids = cloud_ids.union(st.session_state.get("erledigte_session", set()))
 
-    erledigte_df = lade_cloud_daten()
-    cloud_ids = set(erledigte_df["sap_equipment_id"].dropna().tolist()) if not erledigte_df.empty else set()
     with st.container(border=True):
-        st.markdown("### 1️⃣ Liegenschaft & Wohnung")
+        st.markdown("### 1️⃣ Liegenschaft (Gesamtanlage)")
         liegenschaften = sorted(list(set(
             f"{e['liegenschafts_nr']} | {e['strasse_hausnr']}, {e['plz_ort']}"
             for e in sap_eintraege
         )))
         liegenschaften.append("➕ Neue Liegenschaft anlegen")
-        wahl_lg = st.selectbox("Liegenschaft", liegenschaften)
+        wahl_lg = st.selectbox("Liegenschaft wählen", liegenschaften, label_visibility="collapsed")
 
         if wahl_lg == "➕ Neue Liegenschaft anlegen":
             lg_nr_neu = st.text_input("Liegenschafts-Nr.", value="LG-NEU-01")
             strasse_neu = st.text_input("Straße & Hausnummer", placeholder="z.B. Hauptstraße 10")
             plz_neu = st.text_input("PLZ & Ort", placeholder="z.B. 22303 Hamburg")
-            wahl_haus = st.text_input("Haus / Gebäude", value="Haus A")
-            wahl_whg = st.text_input("Wohnung / Nutzer", placeholder="z.B. Whg. 01 – Müller")
+            lg_eintraege = []
+        else:
+            lg_nr_aktiv = wahl_lg.split(" | ")[0]
+            lg_eintraege = [e for e in sap_eintraege if e["liegenschafts_nr"] == lg_nr_aktiv]
+
+    with st.container(border=True):
+        st.markdown("### 2️⃣ Häuser-Ebene (Gebäude wählen)")
+        if lg_eintraege:
+            haeuser_liste = sorted(list(set(e["objekt_nr"] for e in lg_eintraege)))
+            if "aktives_haus" not in st.session_state or st.session_state["aktives_haus"] not in haeuser_liste + ["NEU"]:
+                st.session_state["aktives_haus"] = haeuser_liste[0]
+
+            cols_h = st.columns(len(haeuser_liste) + 1)
+            for idx, h_name in enumerate(haeuser_liste):
+                art = "primary" if st.session_state["aktives_haus"] == h_name else "secondary"
+                if cols_h[idx].button(f"🏢 {h_name}", key=f"h_btn_{h_name}", type=art, use_container_width=True):
+                    st.session_state["aktives_haus"] = h_name
+                    st.rerun()
+            if cols_h[-1].button("➕ Haus", key="h_btn_neu", use_container_width=True):
+                st.session_state["aktives_haus"] = "NEU"
+                st.rerun()
+
+            if st.session_state["aktives_haus"] == "NEU":
+                wahl_haus = st.text_input("Name des neuen Hauses", value="Haus B")
+                haus_eintraege = []
+            else:
+                wahl_haus = st.session_state["aktives_haus"]
+                haus_eintraege = [e for e in lg_eintraege if e["objekt_nr"] == wahl_haus]
+        else:
+            wahl_haus = st.text_input("Haus / Gebäude-Nr.", value="Haus A")
+            haus_eintraege = []
+                with st.container(border=True):
+        st.markdown("### 3️⃣ Wohnungs-Ebene (Komplett-Struktur)")
+        abgeschlossene_whg = st.session_state.get("abgeschlossene_wohnungen", set())
+        nicht_angetroffen_whg = st.session_state.get("nicht_angetroffen_wohnungen", set())
+
+        if haus_eintraege:
+            whg_liste = sorted(list(set(e["nutzeinheit_whg"] for e in haus_eintraege)))
+            if "aktive_whg" not in st.session_state or st.session_state["aktive_whg"] not in whg_liste + ["NEU"]:
+                st.session_state["aktive_whg"] = whg_liste[0]
+
+            for w_name in whg_liste:
+                if w_name in abgeschlossene_whg:
+                    status_label = f"✅  {w_name} — Abgeschlossen"
+                elif w_name in nicht_angetroffen_whg:
+                    status_label = f"❌  {w_name} — Nicht angetroffen"
+                else:
+                    status_label = f"🟡  {w_name} — Offen"
+
+                ist_aktiv = st.session_state["aktive_whg"] == w_name
+                if st.button(status_label, key=f"w_btn_{w_name}", type="primary" if ist_aktiv else "secondary", use_container_width=True):
+                    st.session_state["aktive_whg"] = w_name
+                    st.session_state["checkliste_offen"] = False
+                    st.rerun()
+
+            if st.button("➕ Neue Wohnung in diesem Haus anlegen", key="w_btn_neu", use_container_width=True):
+                st.session_state["aktive_whg"] = "NEU"
+                st.rerun()
+
+            if st.session_state["aktive_whg"] == "NEU":
+                wahl_whg = st.text_input("Neue Wohnung / Nutzername", placeholder="z.B. Whg. 05 – Schmidt")
+                whg_geraete = []
+                basis_info = dict(haus_eintraege[0])
+                basis_info["nutzeinheit_whg"] = wahl_whg
+            else:
+                wahl_whg = st.session_state["aktive_whg"]
+                whg_geraete = [e for e in haus_eintraege if e["nutzeinheit_whg"] == wahl_whg]
+                basis_info = whg_geraete[0]
+        else:
+            wahl_whg = st.text_input("Wohnung / Nutzername", placeholder="z.B. Whg. 01 – Müller")
             whg_geraete = []
             basis_info = {
-                "liegenschafts_nr": lg_nr_neu,
+                "liegenschafts_nr": lg_nr_neu if wahl_lg == "➕ Neue Liegenschaft anlegen" else lg_nr_aktiv,
                 "objekt_nr": wahl_haus,
-                "strasse_hausnr": strasse_neu,
-                "plz_ort": plz_neu,
+                "strasse_hausnr": strasse_neu if wahl_lg == "➕ Neue Liegenschaft anlegen" else lg_eintraege[0]["strasse_hausnr"],
+                "plz_ort": plz_neu if wahl_lg == "➕ Neue Liegenschaft anlegen" else lg_eintraege[0]["plz_ort"],
                 "nutzeinheit_whg": wahl_whg,
                 "etage_geschoss": "EG",
                 "hkv_hersteller": "Qundis"
             }
-        else:
-            lg_nr_aktiv = wahl_lg.split(" | ")[0]
-            lg_eintraege = [e for e in sap_eintraege if e["liegenschafts_nr"] == lg_nr_aktiv]
-            h1, h2 = st.columns(2)
-            wahl_haus = h1.selectbox("Haus", sorted(list(set(e["objekt_nr"] for e in lg_eintraege))))
-            haus_eintraege = [e for e in lg_eintraege if e["objekt_nr"] == wahl_haus]
-            wahl_whg = h2.selectbox("Wohnung", sorted(list(set(e["nutzeinheit_whg"] for e in haus_eintraege))))
-            whg_geraete = [e for e in haus_eintraege if e["nutzeinheit_whg"] == wahl_whg]
-            basis_info = whg_geraete[0]
 
-    st.markdown("### 2️⃣ Räume in dieser Wohnung")
+    st.markdown(f"### 4️⃣ Heizkörper-Checkliste für: {wahl_whg}")
     for g in whg_geraete:
         ist_erledigt = g["sap_equipment_id"] in erledigte_ids
         c1, c2 = st.columns([3.2, 1.3])
@@ -130,17 +189,15 @@ with tab_monteur:
         if "letzter_scan" in st.session_state:
             del st.session_state["letzter_scan"]
         st.rerun()
-
-    if st.session_state["checkliste_offen"]:
-
-            vorlage = st.session_state["aktiver_raum_datensatz"]
-            st.divider()
-            with st.container(border=True):
-                c_head, c_close = st.columns([4, 1])
-                c_head.subheader(f"📋 {vorlage.get('raum_bezeichnung', 'Raum')}")
-                if c_close.button("✖"):
-                    st.session_state["checkliste_offen"] = False
-                    st.rerun()
+            if st.session_state["checkliste_offen"]:
+        vorlage = st.session_state["aktiver_raum_datensatz"]
+        st.divider()
+        with st.container(border=True):
+            c_head, c_close = st.columns([4, 1])
+            c_head.subheader(f"📋 {vorlage.get('raum_bezeichnung', 'Raum')}")
+            if c_close.button("✖"):
+                st.session_state["checkliste_offen"] = False
+                st.rerun()
 
             bilder_dateien = st.file_uploader("📸 Foto aufnehmen (1x frontal + 1x von oben)", accept_multiple_files=True, key="m_uploader")
             if bilder_dateien:
@@ -258,87 +315,77 @@ with tab_monteur:
                     st.session_state["checkliste_offen"] = False
                     st.rerun()
 
-with tab_buero:
-    st.subheader("💻 Büro-Zentrale: Prüffälle (< 90 %) & DIN-Bewertung")
-    if st.button("🔄 Daten vom Handy neu laden", use_container_width=True):
+    st.write("")
+    if st.button("✅  DIESE WOHNUNG KOMPLETT ABSCHLIESSEN (WEG-STATUS)", use_container_width=True):
+        if "abgeschlossene_wohnungen" not in st.session_state:
+            st.session_state["abgeschlossene_wohnungen"] = set()
+        st.session_state["abgeschlossene_wohnungen"].add(wahl_whg)
+        if "nicht_angetroffen_wohnungen" in st.session_state:
+            st.session_state["nicht_angetroffen_wohnungen"].discard(wahl_whg)
+        st.session_state["checkliste_offen"] = False
         st.rerun()
-        st.rerun()
 
-    df = lade_cloud_daten()
-    if not df.empty:
-        pruef_df = df[df["pruef_status"] == "Büro-Prüfung (<90%)"] if "pruef_status" in df.columns else pd.DataFrame()
-        if not pruef_df.empty:
-            st.warning(f"⚠️ **{len(pruef_df)} Heizkörper liegen unter 90 % Katalog-Übereinstimmung und warten auf menschliche Prüfung:**")
-            for _, row in pruef_df.iterrows():
-                with st.container(border=True):
-                    st.markdown(f"**Prüffall #{row['id']}:** {row['strasse_hausnr']} | {row['nutzeinheit_whg']} – **{row['raum_bezeichnung']}** (Trefferquote: {row.get('match_prozent', 0)} %)")
-                    st.write(f"Vom Monteur erfasst: **{row['typ']}** | Maße: **{row['bauhoehe_mm']} x {row['baulaenge_mm']} x {row['bautiefe_mm']} mm** | HKV: **{row['hkv_hersteller']}** | Notiz: *{row.get('notiz', '')}*")
-
-                    b1, b2, b3, b4 = st.columns(4)
-                    b_grp = b1.selectbox("Baugruppe", ["Plattenheizkörper", "Stahl-Gliederradiator", "Guss-Gliederradiator", "Röhrenradiator", "Badheizkörper", "Konvektor", "Design- & Vertikalheizkörper", "Sockel- & Heizleiste"], key=f"bg_{row['id']}")
-                    b_prof = b2.selectbox("Front", ["Profiliert", "Glatt"], key=f"bp_{row['id']}")
-                    b_lagen = b3.number_input("Lagen", 1, 6, 2, key=f"bl_{row['id']}")
-                    b_konv = b4.number_input("Konvektoren", 0, 3, 2, key=f"bk_{row['id']}")
-
-                    if st.button(f"✅ Neuen Heizkörper #{row['id']} anlegen, KQ/KC berechnen & freigeben", key=f"freigabe_{row['id']}", type="primary"):
-                        neu_calc = berechne_neuen_heizkoerper_werte(
-                            b_grp, f"{b_grp} ({b_lagen}L/{b_konv}K)",
-                            int(row["bauhoehe_mm"]), int(row["baulaenge_mm"]), int(row["bautiefe_mm"]),
-                            b_prof, b_lagen, b_konv, row["hkv_hersteller"]
-                        )
-                        supabase.table("gescannte_heizkoerper_sap").update({
-                            "typ": neu_calc["typ"],
-                            "leistung_75_65_20": neu_calc["leistung_75_65_20"],
-                            "leistung_55_45_20": neu_calc["leistung_55_45_20"],
-                            "kq_wert": neu_calc["kq_wert"],
-                            "kc_wert": neu_calc["kc_wert_richtwert"],
-                            "kt_wert": neu_calc["kt_wert_standard"],
-                            "k_ges_faktor": neu_calc["k_ges_einheitsskala"],
-                            "anzahl_hkv": neu_calc["anzahl_hkv_pflicht"],
-                            "montage_vorgabe": f"{neu_calc['montage_hoehe_vorgabe']} | {neu_calc['montage_breite_vorgabe']}",
-                            "pruef_status": "Manuell im Büro angelegt & freigegeben"
-                        }).eq("id", int(row["id"])).execute()
-                        st.success(f"Heizkörper #{row['id']} neu berechnet (KQ={neu_calc['kq_wert']}, KC={neu_calc['kc_wert_richtwert']}, K_Ges={neu_calc['k_ges_einheitsskala']}) und freigegeben!")
-                        st.rerun()
+    with st.expander("🚪 Bewohner nicht angetroffen (mit Klingelschild-Beweis)"):
+        jetzt = datetime.now()
+        f1, f2 = st.columns(2)
+        fehl_datum = f1.date_input("Datum vor Ort", value=jetzt.date())
+        fehl_zeit = f2.time_input("Uhrzeit vor Ort", value=jetzt.time())
+        fehl_grund = st.selectbox(
+            "Status / Grund",
+            [
+                "Nicht angetroffen – Benachrichtigungskarte eingeworfen",
+                "Nicht angetroffen – Klingel/Briefkasten unbeschriftet",
+                "Zutritt vom Bewohner verweigert",
+                "Wohnung leerstehend / Baustelle"
+            ]
+        )
+        klingel_foto = st.file_uploader("📸 Pflicht-Beweisfoto vom Klingelschild / Türschild aufnehmen", type=["jpg", "jpeg", "png"], key="klingel_uploader")
+        fehl_notiz = st.text_input("Zusatz-Hinweis (optional)", key="fehl_notiz_input")
+        if st.button("📌 Klingelschild prüfen & Fehltermin speichern", type="primary", use_container_width=True):
+        if not klingel_foto:
+        st.error("⚠️ Bitte zuerst ein Foto vom Klingelschild oder der Wohnungstür aufnehmen!")
         else:
-            st.success("✅ Alle erfassten Heizkörper sind geprüft und freigegeben!")
-
-        st.divider()
-        m1, m2, m3, m4 = st.columns(4)
-        m1.metric("Heizkörper", f"{len(df)} Stk.")
-        m2.metric("Gesamtleistung", f"{round(df['leistung_75_65_20'].sum() / 1000, 2)} kW")
-        m3.metric("Erfasste Fläche", f"{round(df['qm_raum'].sum(), 1)} m²")
-        m4.metric("HKV gesamt", f"{int(df['anzahl_hkv'].sum())} Stk.")
-
-        st.dataframe(df, use_container_width=True)
-
-        csv = df.to_csv(index=False, sep=";").encode("utf-8-sig")
-        st.download_button(
-            "📥 SAP Business One Import-Datei (CSV) herunterladen",
-            data=csv,
-            file_name="sap_b1_freigegebene_heizkoerper.csv",
-            mime="text/csv",
-            type="primary",
-            use_container_width=True
-        )
-
-        pdf_bytes = erstelle_weg_protokoll_pdf(df)
-        st.download_button(
-            "📄 Montageprotokoll für Heizkostenverteiler (PDF) herunterladen",
-            data=pdf_bytes,
-            file_name="montageprotokoll_heizkostenverteiler.pdf",
-            mime="application/pdf",
-            use_container_width=True
-        )
-    else:
-        st.info("Noch keine Scans vorhanden.")
-
-with tab_sap:
-    st.subheader("🔗 SAP Business One Verortungs-Import")
-    sap_csv = st.file_uploader("SAP Equipment-Export (CSV) hochladen", type=["csv"])
-    if sap_csv:
-        st.session_state["sap_liste"] = lade_sap_demo_oder_csv(sap_csv)
-        st.success(f"✅ {len(st.session_state['sap_liste'])} Verortungen geladen!")
-
+        with st.spinner("🤖 KI prüft Beweisfoto auf Klingelschild & Name..."):
+        opt_bild = bild_optimieren(klingel_foto.getvalue())
+        pruefung = agent_klingelschild_pruefung(opt_bild)
+        if not pruefung.ist_klingelschild:
+        st.error(f"❌ Kein gültiges Klingelschild erkannt: {pruefung.begruendung}")
+        else:
+        zeit_text = f"{fehl_datum.strftime('%d.%m.%Y')} um {fehl_zeit.strftime('%H:%M')} Uhr"
+        beweis_info = f"Klingelschild-KI bestätigt (Name: {pruefung.erkannter_name})"
+        eintrag_fehl = {
+        "erfassungs_herkunft": "Fehltermin mit Foto-Beweis",
+        "sap_equipment_id": f"FEHL-{basis_info.get('liegenschafts_nr', 'WEG')}-{wahl_whg}",
+        "liegenschafts_nr": basis_info.get("liegenschafts_nr", ""),
+        "objekt_nr": basis_info.get("objekt_nr", wahl_haus),
+        "strasse_hausnr": basis_info.get("strasse_hausnr", ""),
+        "plz_ort": basis_info.get("plz_ort", ""),
+        "nutzeinheit_whg": wahl_whg,
+        "etage_geschoss": basis_info.get("etage_geschoss", ""),
+        "raum_bezeichnung": "GESAMTE WOHNUNG",
+        "lage_im_raum": "-",
+        "qm_raum": 0.0,
+        "watt_pro_qm": 0.0,
+        "hkv_hersteller": "-",
+        "typ": "NICHT ANGETROFFEN",
+        "bauhoehe_mm": 0, "baulaenge_mm": 0, "bautiefe_mm": 0,
+        "leistung_75_65_20": 0, "leistung_55_45_20": 0,
+        "kq_wert": 0.0, "kc_wert": 0.0, "kt_wert": 0.0, "k_ges_faktor": 0.0,
+        "anzahl_hkv": 0,
+        "montage_vorgabe": f"Vor Ort am {zeit_text}",
+        "notiz": f"{fehl_grund} | {beweis_info} | {fehl_notiz}".strip(" |"),
+        "match_prozent": 100.0,
+        "pruef_status": f"🚪 Nicht angetroffen ({zeit_text} – Schild: {pruefung.erkannter_name})"
+        }
+        try:
+        supabase.table("gescannte_heizkoerper_sap").insert(eintrag_fehl).execute()
+        except Exception as e:
+        st.error(f"Cloud-Fehler: {e}")
+        if "nicht_angetroffen_wohnungen" not in st.session_state:
+        st.session_state["nicht_angetroffen_wohnungen"] = set()
+        st.session_state["nicht_angetroffen_wohnungen"].add(wahl_whg)
+        if "abgeschlossene_wohnungen" in st.session_state:
+        st.session_state["abgeschlossene_wohnungen"].discard(wahl_whg)
+        st.rerun()
 
 
