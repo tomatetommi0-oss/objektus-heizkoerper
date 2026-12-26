@@ -339,53 +339,57 @@ with tab_monteur:
                 "Wohnung leerstehend / Baustelle"
             ]
         )
-        klingel_foto = st.file_uploader("📸 Pflicht-Beweisfoto vom Klingelschild / Türschild aufnehmen", type=["jpg", "jpeg", "png"], key="klingel_uploader")
+                klingel_foto = st.file_uploader("📸 Pflicht-Beweisfoto vom Klingelschild / Türschild aufnehmen", type=["jpg", "jpeg", "png"], key="klingel_uploader")
         fehl_notiz = st.text_input("Zusatz-Hinweis (optional)", key="fehl_notiz_input")
+
         if st.button("📌 Klingelschild prüfen & Fehltermin speichern", type="primary", use_container_width=True):
-        if not klingel_foto:
-        st.error("⚠️ Bitte zuerst ein Foto vom Klingelschild oder der Wohnungstür aufnehmen!")
-        else:
-        with st.spinner("🤖 KI prüft Beweisfoto auf Klingelschild & Name..."):
-        opt_bild = bild_optimieren(klingel_foto.getvalue())
-        pruefung = agent_klingelschild_pruefung(opt_bild)
-        if not pruefung.ist_klingelschild:
-        st.error(f"❌ Kein gültiges Klingelschild erkannt: {pruefung.begruendung}")
-        else:
-        zeit_text = f"{fehl_datum.strftime('%d.%m.%Y')} um {fehl_zeit.strftime('%H:%M')} Uhr"
-        beweis_info = f"Klingelschild-KI bestätigt (Name: {pruefung.erkannter_name})"
-        eintrag_fehl = {
-        "erfassungs_herkunft": "Fehltermin mit Foto-Beweis",
-        "sap_equipment_id": f"FEHL-{basis_info.get('liegenschafts_nr', 'WEG')}-{wahl_whg}",
-        "liegenschafts_nr": basis_info.get("liegenschafts_nr", ""),
-        "objekt_nr": basis_info.get("objekt_nr", wahl_haus),
-        "strasse_hausnr": basis_info.get("strasse_hausnr", ""),
-        "plz_ort": basis_info.get("plz_ort", ""),
-        "nutzeinheit_whg": wahl_whg,
-        "etage_geschoss": basis_info.get("etage_geschoss", ""),
-        "raum_bezeichnung": "GESAMTE WOHNUNG",
-        "lage_im_raum": "-",
-        "qm_raum": 0.0,
-        "watt_pro_qm": 0.0,
-        "hkv_hersteller": "-",
-        "typ": "NICHT ANGETROFFEN",
-        "bauhoehe_mm": 0, "baulaenge_mm": 0, "bautiefe_mm": 0,
-        "leistung_75_65_20": 0, "leistung_55_45_20": 0,
-        "kq_wert": 0.0, "kc_wert": 0.0, "kt_wert": 0.0, "k_ges_faktor": 0.0,
-        "anzahl_hkv": 0,
-        "montage_vorgabe": f"Vor Ort am {zeit_text}",
-        "notiz": f"{fehl_grund} | {beweis_info} | {fehl_notiz}".strip(" |"),
-        "match_prozent": 100.0,
-        "pruef_status": f"🚪 Nicht angetroffen ({zeit_text} – Schild: {pruefung.erkannter_name})"
-        }
-        try:
-        supabase.table("gescannte_heizkoerper_sap").insert(eintrag_fehl).execute()
-        except Exception as e:
-        st.error(f"Cloud-Fehler: {e}")
-        if "nicht_angetroffen_wohnungen" not in st.session_state:
-        st.session_state["nicht_angetroffen_wohnungen"] = set()
-        st.session_state["nicht_angetroffen_wohnungen"].add(wahl_whg)
-        if "abgeschlossene_wohnungen" in st.session_state:
-        st.session_state["abgeschlossene_wohnungen"].discard(wahl_whg)
-        st.rerun()
+            if not klingel_foto:
+                st.error("⚠️ Bitte zuerst ein Foto vom Klingelschild oder der Wohnungstür aufnehmen!")
+            else:
+                with st.spinner("🤖 KI prüft Beweisfoto auf Klingelschild & Name..."):
+                    opt_bild = bild_optimieren(klingel_foto.getvalue())
+                    pruefung = agent_klingelschild_pruefung(opt_bild)
+
+                if not pruefung.ist_klingelschild:
+                    st.error(f"❌ Kein gültiges Klingelschild erkannt: {pruefung.begruendung}")
+                else:
+                    zeit_text = f"{fehl_datum.strftime('%d.%m.%Y')} um {fehl_zeit.strftime('%H:%M')} Uhr"
+                    beweis_info = f"Klingelschild-KI bestätigt (Name: {pruefung.erkannter_name})"
+                    eintrag_fehl = {
+                        "erfassungs_herkunft": "Fehltermin mit Foto-Beweis",
+                        "sap_equipment_id": f"FEHL-{basis_info.get('liegenschafts_nr', 'WEG')}-{wahl_whg}",
+                        "liegenschafts_nr": basis_info.get("liegenschafts_nr", ""),
+                        "objekt_nr": basis_info.get("objekt_nr", wahl_haus),
+                        "strasse_hausnr": basis_info.get("strasse_hausnr", ""),
+                        "plz_ort": basis_info.get("plz_ort", ""),
+                        "nutzeinheit_whg": wahl_whg,
+                        "etage_geschoss": basis_info.get("etage_geschoss", ""),
+                        "raum_bezeichnung": "GESAMTE WOHNUNG",
+                        "lage_im_raum": "-",
+                        "qm_raum": 0.0,
+                        "watt_pro_qm": 0.0,
+                        "hkv_hersteller": "-",
+                        "typ": "NICHT ANGETROFFEN",
+                        "bauhoehe_mm": 0, "baulaenge_mm": 0, "bautiefe_mm": 0,
+                        "leistung_75_65_20": 0, "leistung_55_45_20": 0,
+                        "kq_wert": 0.0, "kc_wert": 0.0, "kt_wert": 0.0, "k_ges_faktor": 0.0,
+                        "anzahl_hkv": 0,
+                        "montage_vorgabe": f"Vor Ort am {zeit_text}",
+                        "notiz": f"{fehl_grund} | {beweis_info} | {fehl_notiz}".strip(" |"),
+                        "match_prozent": 100.0,
+                        "pruef_status": f"🚪 Nicht angetroffen ({zeit_text} – Schild: {pruefung.erkannter_name})"
+                    }
+                    try:
+                        supabase.table("gescannte_heizkoerper_sap").insert(eintrag_fehl).execute()
+                    except Exception as e:
+                        st.error(f"Cloud-Fehler: {e}")
+
+                    if "nicht_angetroffen_wohnungen" not in st.session_state:
+                        st.session_state["nicht_angetroffen_wohnungen"] = set()
+                    st.session_state["nicht_angetroffen_wohnungen"].add(wahl_whg)
+                    if "abgeschlossene_wohnungen" in st.session_state:
+                        st.session_state["abgeschlossene_wohnungen"].discard(wahl_whg)
+                    st.rerun()
+
 
 
