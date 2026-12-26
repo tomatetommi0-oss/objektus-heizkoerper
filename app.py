@@ -96,6 +96,7 @@ with tab_monteur:
             basis_info = whg_geraete[0]
 
     st.markdown("### 2️⃣ Räume in dieser Wohnung")
+    st.markdown("### 2️⃣ Räume in dieser Wohnung")
     for g in whg_geraete:
         ist_erledigt = g["sap_equipment_id"] in erledigte_ids
         c1, c2 = st.columns([3.2, 1.3])
@@ -105,6 +106,7 @@ with tab_monteur:
             st.session_state["checkliste_offen"] = True
             if "letzter_scan" in st.session_state:
                 del st.session_state["letzter_scan"]
+            st.rerun()
 
     if st.button("➕  NEUEN RAUM / HEIZKÖRPER ANLEGEN", type="primary", use_container_width=True):
         st.session_state["aktiver_raum_datensatz"] = {
@@ -124,7 +126,10 @@ with tab_monteur:
         st.session_state["checkliste_offen"] = True
         if "letzter_scan" in st.session_state:
             del st.session_state["letzter_scan"]
-        if st.session_state["checkliste_offen"]:
+        st.rerun()
+
+    if st.session_state["checkliste_offen"]:
+
             vorlage = st.session_state["aktiver_raum_datensatz"]
             st.divider()
             with st.container(border=True):
