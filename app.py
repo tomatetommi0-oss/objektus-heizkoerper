@@ -142,7 +142,7 @@ with tab_monteur:
             }
 
     st.markdown(f"### 4️⃣ Heizkörper-Checkliste für: {wahl_whg}")
-          cloud_ids = set(erledigte_df["sap_equipment_id"].dropna().tolist()) if not erledigte_df.empty else set()
+    cloud_ids = set(erledigte_df["sap_equipment_id"].dropna().tolist()) if not erledigte_df.empty else set()
     erledigte_ids = cloud_ids.union(st.session_state.get("erledigte_session", set()))
 
     for g in whg_geraete:
