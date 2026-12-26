@@ -312,7 +312,7 @@ with tab_buero:
 
         st.dataframe(df, use_container_width=True)
 
-                csv = df.to_csv(index=False, sep=";").encode("utf-8-sig")
+        csv = df.to_csv(index=False, sep=";").encode("utf-8-sig")
         st.download_button(
             "📥 SAP Business One Import-Datei (CSV) herunterladen",
             data=csv,
@@ -333,16 +333,12 @@ with tab_buero:
     else:
         st.info("Noch keine Scans vorhanden.")
 
-        )
-
-    else:
-        st.info("Noch keine Scans vorhanden.")
-
 with tab_sap:
     st.subheader("🔗 SAP Business One Verortungs-Import")
     sap_csv = st.file_uploader("SAP Equipment-Export (CSV) hochladen", type=["csv"])
     if sap_csv:
         st.session_state["sap_liste"] = lade_sap_demo_oder_csv(sap_csv)
         st.success(f"✅ {len(st.session_state['sap_liste'])} Verortungen geladen!")
+
 
 
