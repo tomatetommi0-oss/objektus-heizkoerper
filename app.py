@@ -125,14 +125,14 @@ with tab_monteur:
         if "letzter_scan" in st.session_state:
             del st.session_state["letzter_scan"]
         if st.session_state["checkliste_offen"]:
-        vorlage = st.session_state["aktiver_raum_datensatz"]
-        st.divider()
-        with st.container(border=True):
-            c_head, c_close = st.columns([4, 1])
-            c_head.subheader(f"📋 {vorlage.get('raum_bezeichnung', 'Raum')}")
-            if c_close.button("✖"):
-                st.session_state["checkliste_offen"] = False
-                st.rerun()
+            vorlage = st.session_state["aktiver_raum_datensatz"]
+            st.divider()
+            with st.container(border=True):
+                c_head, c_close = st.columns([4, 1])
+                c_head.subheader(f"📋 {vorlage.get('raum_bezeichnung', 'Raum')}")
+                if c_close.button("✖"):
+                    st.session_state["checkliste_offen"] = False
+                    st.rerun()
 
             bilder_dateien = st.file_uploader("📸 Foto aufnehmen (1x frontal + 1x von oben)", accept_multiple_files=True, key="m_uploader")
             if bilder_dateien:
