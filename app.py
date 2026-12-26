@@ -62,52 +62,35 @@ with tab_monteur:
     sap_eintraege = st.session_state["sap_liste"]
     erledigte_df = lade_cloud_daten()
     cloud_ids = set(erledigte_df["sap_equipment_id"].dropna().tolist()) if not erledigte_df.empty else set()
-    erledigte_ids = cloud_ids.union(st.session_state.get("erledigte_session", set()))
-
-    with st.container(border=True):
-        st.markdown("### 1️⃣ Liegenschaft (Gesamtanlage)")
+        with st.container(border=True):
+        st.markdown("### 1️⃣ Liegenschaft (SAP-Vorgabe)")
         liegenschaften = sorted(list(set(
             f"{e['liegenschafts_nr']} | {e['strasse_hausnr']}, {e['plz_ort']}"
             for e in sap_eintraege
         )))
-        liegenschaften.append("➕ Neue Liegenschaft anlegen")
         wahl_lg = st.selectbox("Liegenschaft wählen", liegenschaften, label_visibility="collapsed")
-
-        if wahl_lg == "➕ Neue Liegenschaft anlegen":
-            lg_nr_neu = st.text_input("Liegenschafts-Nr.", value="LG-NEU-01")
-            strasse_neu = st.text_input("Straße & Hausnummer", placeholder="z.B. Hauptstraße 10")
-            plz_neu = st.text_input("PLZ & Ort", placeholder="z.B. 22303 Hamburg")
-            lg_eintraege = []
-        else:
-            lg_nr_aktiv = wahl_lg.split(" | ")[0]
-            lg_eintraege = [e for e in sap_eintraege if e["liegenschafts_nr"] == lg_nr_aktiv]
+        lg_nr_aktiv = wahl_lg.split(" | ")[0]
+        lg_eintraege = [e for e in sap_eintraege if e["liegenschafts_nr"] == lg_nr_aktiv]
 
     with st.container(border=True):
-        st.markdown("### 2️⃣ Häuser-Ebene (Gebäude wählen)")
-        if lg_eintraege:
-            haeuser_liste = sorted(list(set(e["objekt_nr"] for e in lg_eintraege)))
-            if "aktives_haus" not in st.session_state or st.session_state["aktives_haus"] not in haeuser_liste + ["NEU"]:
-                st.session_state["aktives_haus"] = haeuser_liste[0]
+        st.markdown("### 2️⃣ Häuser in dieser Liegenschaft (SAP-Vorgabe)")
+        haeuser_liste = sorted(list(set(e["objekt_nr"] for e in lg_eintraege)))
+        if "aktives_haus" not in st.session_state or st.session_state["aktives_haus"] not in haeuser_liste:
+            st.session_state["aktives_haus"] = haeuser_liste[0]
 
-            cols_h = st.columns(len(haeuser_liste) + 1)
-            for idx, h_name in enumerate(haeuser_liste):
-                art = "primary" if st.session_state["aktives_haus"] == h_name else "secondary"
-                if cols_h[idx].button(f"🏢 {h_name}", key=f"h_btn_{h_name}", type=art, use_container_width=True):
-                    st.session_state["aktives_haus"] = h_name
-                    st.rerun()
-            if cols_h[-1].button("➕ Haus", key="h_btn_neu", use_container_width=True):
-                st.session_state["aktives_haus"] = "NEU"
+        # Alle Häuser mit ihrer Hausnummer auf einen Blick anzeigen
+        cols_h = st.columns(min(len(haeuser_liste), 3))
+        for idx, h_name in enumerate(haeuser_liste):
+            h_adresse = next((e["strasse_hausnr"] for e in lg_eintraege if e["objekt_nr"] == h_name), "")
+            art = "primary" if st.session_state["aktives_haus"] == h_name else "secondary"
+            if cols_h[idx % 3].button(f"🏢 {h_name}\n({h_adresse})", key=f"h_btn_{h_name}", type=art, use_container_width=True):
+                st.session_state["aktives_haus"] = h_name
+                st.session_state["checkliste_offen"] = False
                 st.rerun()
 
-            if st.session_state["aktives_haus"] == "NEU":
-                wahl_haus = st.text_input("Name des neuen Hauses", value="Haus B")
-                haus_eintraege = []
-            else:
-                wahl_haus = st.session_state["aktives_haus"]
-                haus_eintraege = [e for e in lg_eintraege if e["objekt_nr"] == wahl_haus]
-        else:
-            wahl_haus = st.text_input("Haus / Gebäude-Nr.", value="Haus A")
-            haus_eintraege = []
+        wahl_haus = st.session_state["aktives_haus"]
+        haus_eintraege = [e for e in lg_eintraege if e["objekt_nr"] == wahl_haus]
+
     with st.container(border=True):
         st.markdown("### 3️⃣ Wohnungs-Ebene (Komplett-Struktur)")
         abgeschlossene_whg = st.session_state.get("abgeschlossene_wohnungen", set())
