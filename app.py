@@ -229,6 +229,17 @@ with tab_monteur:
                         "typ": f"{vt_gruppe} ({vt_lagen}L/{vt_konv}K)" if final_match < 90.0 else final_daten["typ"],
                         "bauhoehe_mm": int(vt_h), "baulaenge_mm": int(vt_l), "bautiefe_mm": int(vt_t),
                         "leistung_75_65_20": int(final_daten["leistung_75_65_20"]),
+                        "leistung_55_45_20": int(final_daten["leistung_55_45_20"]),
+                        "kq_wert": float(final_daten["kq_wert"]),
+                        "kc_wert": float(final_daten["kc_wert_richtwert"]),
+                        "kt_wert": float(final_daten["kt_wert_standard"]),
+                        "k_ges_faktor": float(final_daten["k_ges_einheitsskala"]),
+                        "anzahl_hkv": int(final_daten["anzahl_hkv_pflicht"]),
+                        "montage_vorgabe": f"{final_daten['montage_hoehe_vorgabe']} | {final_daten['montage_breite_vorgabe']}",
+                        "notiz": notiz,
+                        "match_prozent": float(final_match),
+                        "pruef_status": status_text
+                    }
                     try:
                         supabase.table("gescannte_heizkoerper_sap").insert(neuer_eintrag).execute()
                     except Exception as speicher_fehler:
@@ -243,14 +254,6 @@ with tab_monteur:
                     st.session_state["checkliste_offen"] = False
                     st.rerun()
 
-                            del st.session_state["letzter_scan"]
-                            st.session_state["checkliste_offen"] = False
-                            st.success(f"✅ Gespeichert unter ID #{res.data[0]['id']}! Jetzt im Büro sichtbar.")
-                            st.rerun()
-                        else:
-                            st.error("⚠️ Supabase hat keine Daten zurückgegeben.")
-                    except Exception as speicher_fehler:
-                        st.error(f"❌ Speichern fehlgeschlagen: {speicher_fehler}")
 with tab_buero:
     st.subheader("💻 Büro-Zentrale: Prüffälle (< 90 %) & DIN-Bewertung")
     if st.button("🔄 Daten vom Handy neu laden", use_container_width=True):
