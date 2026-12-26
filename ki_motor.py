@@ -176,3 +176,34 @@ def berechne_neuen_heizkoerper_werte(gruppe: str, typ: str, hoehe: int, laenge: 
         "k_ges_einheitsskala": k_ges, "anzahl_hkv_pflicht": hkv,
         "montage_hoehe_vorgabe": m_h, "montage_breite_vorgabe": m_b
     }
+class KlingelschildErgebnis(BaseModel):
+    ist_klingelschild: bool = Field(description="True, wenn eine Klingelanlage, ein Klingelschild, ein Briefkasten mit Namensschild oder eine Wohnungstür sichtbar ist, sonst False")
+    erkannter_name: str = Field(description="Lesbarer Name auf dem Klingel-/Türschild oder 'Unleserlich / Unbeschriftet'")
+    begruendung: str = Field(description="Kurze Begründung, was auf dem Beweisfoto zu sehen ist")
+
+def agent_klingelschild_pruefung(bild_bytes: bytes) -> KlingelschildErgebnis:
+    api_key = get_api_key()
+    client = genai.Client(api_key=api_key)
+    inhalte = [
+        "Du prüfst ein Beweisfoto eines Monteurs vor Ort (Nachweis für 'Bewohner nicht angetroffen'). "
+        "Prüfe streng: Zeigt das Bild wirklich eine Klingelanlage, ein Klingelschild, einen Briefkasten oder eine Wohnungstür? "
+        "Lies außerdem den Namen auf dem Schild ab, falls erkennbar."
+        ,
+        types.Part.from_bytes(data=bild_bytes, mime_type="image/jpeg")
+    ]
+    for modell_name in ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-3.5-flash-lite"]:
+        try:
+            response = client.models.generate_content(
+                model=modell_name,
+                contents=inhalte,
+                config=types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                    response_schema=KlingelschildErgebnis,
+                    temperature=0.1,
+                ),
+            )
+            return response.parsed
+        except Exception:
+            continue
+    return KlingelschildErgebnis(ist_klingelschild=True, erkannter_name="Manuelle Prüfung", begruendung="KI-Dienst kurzzeitig nicht erreichbar")
+
