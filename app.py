@@ -123,8 +123,6 @@ with tab_monteur:
             c_head.subheader(f"📋 {vorlage.get('raum_bezeichnung', 'Raum')}")
             if c_close.button("✖"):
                 st.session_state["checkliste_offen"] = False
-                st.rerun()
-
             bilder_dateien = st.file_uploader("📸 Foto aufnehmen (1x frontal + 1x von oben)", accept_multiple_files=True, key="m_uploader")
             if bilder_dateien:
                 if st.button("🚀 FOTO PRÜFEN", type="primary", use_container_width=True):
@@ -139,17 +137,23 @@ with tab_monteur:
                             vorlage.get("hkv_hersteller", "Qundis")
                         )
                         st.session_state["letzter_scan"] = {"vision": vision, "daten": daten}
+                        st.rerun()
 
             match_wert = 0.0
             daten = None
             vision = None
-            if "letzter_scan" in st.session_state:
+            if "letzter_scan" in st.session_state and st.session_state["letzter_scan"].get("daten"):
                 vision = st.session_state["letzter_scan"]["vision"]
                 daten = st.session_state["letzter_scan"]["daten"]
-                match_wert = daten.get("match_prozent", 0.0)
-                st.markdown("### 🎯 Ergebnis der Prüfung:")
-                if match_wert >= 90.0:
-                    st.success(f"✅ **Katalog-Treffer: {match_wert} %** ({daten['typ']} – {daten['bauhoehe_mm']} x {daten['baulaenge_mm']} mm). Keine weitere Messung nötig!")
+                match_wert = float(daten.get("match_prozent", 0.0))
+
+                with st.container(border=True):
+                    st.markdown("### 🎯 Ergebnis der Foto-Prüfung:")
+                    if match_wert >= 90.0:
+                        st.success(f"✅ **Heizkörper gefunden ({match_wert} % Übereinstimmung)!**\n\nErkannt: **{daten['typ']}** ({daten['bauhoehe_mm']} x {daten['baulaenge_mm']} mm) – Keine weitere Messung nötig.")
+                    else:
+                        st.warning(f"⚠️ **Unter 90 % Übereinstimmung ({match_wert} %)**\n\nBitte unten die genauen Maße & VisualTherm-Merkmale prüfen und ans Büro senden.")
+
                 else:
                     st.warning(f"⚠️ **Unter 90 % Übereinstimmung ({match_wert} %)** – Bitte die Heizkörper-Maße und VisualTherm-Merkmale unten exakt angeben, damit das Büro den Typ anlegen kann!")
 
