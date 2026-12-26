@@ -108,7 +108,7 @@ with tab_monteur:
         else:
             wahl_haus = st.text_input("Haus / Gebäude-Nr.", value="Haus A")
             haus_eintraege = []
-                with st.container(border=True):
+    with st.container(border=True):
         st.markdown("### 3️⃣ Wohnungs-Ebene (Komplett-Struktur)")
         abgeschlossene_whg = st.session_state.get("abgeschlossene_wohnungen", set())
         nicht_angetroffen_whg = st.session_state.get("nicht_angetroffen_wohnungen", set())
