@@ -501,17 +501,23 @@ with tab_buero:
             use_container_width=True,
             hide_index=True,
             column_config={
-                "Zeit": st.column_config.TextColumn("Zeit", width="small"),
-                "Nutzeinheit": st.column_config.TextColumn("Nutzeinheit", width="medium"),
-                "Raum": st.column_config.TextColumn("Raum", width="small"),
-                "Watt": st.column_config.NumberColumn("Watt", format="%d W", width="small"),
-                "m²": st.column_config.NumberColumn("m²", format="%.1f", width="small"),
-                "KQ": st.column_config.NumberColumn("KQ", format="%.4f", width="small"),
-                "KC": st.column_config.NumberColumn("KC", format="%.3f", width="small"),
-                "KT": st.column_config.NumberColumn("KT", format="%.2f", width="small"),
-                "K-Ges": st.column_config.NumberColumn("K-Ges", format="%.4f", width="small"),
+                "Zeit": st.column_config.TextColumn("Zeit", width=85),
+                "Nutzeinheit": st.column_config.TextColumn("Nutzeinheit", width=155),
+                "Raum": st.column_config.TextColumn("Raum", width=55),
+                "Typ": st.column_config.TextColumn("Typ", width=110),
+                "Watt": st.column_config.NumberColumn("Watt", format="%d W", width=70),
+                "m²": st.column_config.NumberColumn("m²", format="%.1f", width=55),
+                "KQ": st.column_config.NumberColumn("KQ", format="%.4f", width=65),
+                "KC": st.column_config.NumberColumn("KC", format="%.3f", width=65),
+                "KT": st.column_config.NumberColumn("KT", format="%.2f", width=55),
+                "K-Ges": st.column_config.NumberColumn("K-Ges", format="%.4f", width=70),
+                "H (mm)": st.column_config.NumberColumn("H", format="%d", width=55),
+                "L (mm)": st.column_config.NumberColumn("L", format="%d", width=55),
+                "HKV": st.column_config.NumberColumn("HKV", format="%d", width=45),
+                "Status": st.column_config.TextColumn("Status", width=140),
             }
         )
+
 
 
 
