@@ -440,66 +440,37 @@ with tab_buero:
         m2.metric("Gesamtleistung", f"{round(df['leistung_75_65_20'].sum() / 1000, 2)} kW")
         m3.metric("Erfasste Fläche", f"{round(df['qm_raum'].sum(), 1)} m²")
         st.markdown("### 📋 Einzelübersicht aller erfassten Heizkörper (1 Zeile pro Gerät)")
-        anzeige_df = df.copy()
-        if "created_at" in anzeige_df.columns:
-            anzeige_df["Zeitstempel"] = pd.to_datetime(anzeige_df["created_at"]).dt.strftime("%d.%m.%Y %H:%M")
+                anzeige_df = df.copy()
+        zeit_spalte = "erstellt_am" if "erstellt_am" in anzeige_df.columns else ("created_at" if "created_at" in anzeige_df.columns else None)
+        if zeit_spalte:
+            anzeige_df["Zeitstempel"] = pd.to_datetime(anzeige_df[zeit_spalte], errors="coerce").dt.strftime("%d.%m.%Y %H:%M").fillna("-")
         else:
             anzeige_df["Zeitstempel"] = "-"
 
         spalten_wunsch = [
-            "Zeitstempel", "erfassungs_herkunft", "liegenschafts_nr", "objekt_nr",
-            "nutzeinheit_whg", "raum_bezeichnung", "typ", "bauhoehe_mm", "baulaenge_mm",
+            "Zeitstempel", "nutzeinheit_whg", "raum_bezeichnung", "typ",
             "leistung_75_65_20", "qm_raum", "kq_wert", "kc_wert", "kt_wert", "k_ges_faktor",
-            "anzahl_hkv", "pruef_status"
+            "bauhoehe_mm", "baulaenge_mm", "anzahl_hkv", "erfassungs_herkunft", "pruef_status"
         ]
         vorhandene_spalten = [s for s in spalten_wunsch if s in anzeige_df.columns]
         kompakt_df = anzeige_df[vorhandene_spalten].rename(columns={
-            "erfassungs_herkunft": "Herkunft",
-            "liegenschafts_nr": "Liegenschaft",
-            "objekt_nr": "Haus",
             "nutzeinheit_whg": "Wohnung",
             "raum_bezeichnung": "Raum",
             "typ": "Heizkörper-Typ",
-            "bauhoehe_mm": "Höhe (mm)",
-            "baulaenge_mm": "Länge (mm)",
             "leistung_75_65_20": "Leistung (W)",
             "qm_raum": "Fläche (m²)",
-            "kq_wert": "KQ-Wert",
-            "kc_wert": "KC-Wert",
-            "kt_wert": "KT-Wert",
+            "kq_wert": "KQ",
+            "kc_wert": "KC",
+            "kt_wert": "KT",
             "k_ges_faktor": "K-Gesamt",
-            "anzahl_hkv": "HKV-Anz.",
+            "bauhoehe_mm": "Höhe (mm)",
+            "baulaenge_mm": "Länge (mm)",
+            "anzahl_hkv": "HKV",
+            "erfassungs_herkunft": "Herkunft",
             "pruef_status": "Status"
         })
         st.dataframe(kompakt_df, use_container_width=True, hide_index=True)
 
-        csv = df.to_csv(index=False, sep=";").encode("utf-8-sig")
-        st.download_button(
-            "📥 SAP Business One Import-Datei (CSV) herunterladen",
-            data=csv,
-            file_name="sap_b1_freigegebene_heizkoerper.csv",
-            mime="text/csv",
-            type="primary",
-            use_container_width=True
-        )
-
-        pdf_bytes = erstelle_weg_protokoll_pdf(df)
-        st.download_button(
-            "📄 Montageprotokoll für Heizkostenverteiler (PDF) herunterladen",
-            data=pdf_bytes,
-            file_name="montageprotokoll_heizkostenverteiler.pdf",
-            mime="application/pdf",
-            use_container_width=True
-        )
-    else:
-        st.info("Noch keine Scans vorhanden.")
-
-with tab_sap:
-    st.subheader("🔗 SAP Business One Verortungs-Import")
-    sap_csv = st.file_uploader("SAP Equipment-Export (CSV) hochladen", type=["csv"])
-    if sap_csv:
-        st.session_state["sap_liste"] = lade_sap_demo_oder_csv(sap_csv)
-        st.success(f"✅ {len(st.session_state['sap_liste'])} Verortungen geladen!")
 
 
 
