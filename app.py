@@ -145,12 +145,14 @@ with tab_monteur:
         ist_erledigt = g["sap_equipment_id"] in erledigte_ids
         c1, c2 = st.columns([3.2, 1.3])
         c1.markdown(f"**{'✅' if ist_erledigt else '⏳'} {g['raum_bezeichnung']}** ({g['lage_im_raum']}) — *{g['qm_raum']} m²*")
-        if c2.button("Öffnen", key=f"m_btn_{g['sap_equipment_id']}", use_container_width=True):
+            if c2.button("Öffnen", key=f"m_btn_{g['sap_equipment_id']}", use_container_width=True):
             st.session_state["aktiver_raum_datensatz"] = dict(g)
             st.session_state["checkliste_offen"] = True
+            st.query_params["offen"] = g["sap_equipment_id"]
             if "letzter_scan" in st.session_state:
                 del st.session_state["letzter_scan"]
             st.rerun()
+
 
     if st.button("➕  NEUEN RAUM / HEIZKÖRPER ANLEGEN", type="primary", use_container_width=True):
         st.session_state["aktiver_raum_datensatz"] = {
