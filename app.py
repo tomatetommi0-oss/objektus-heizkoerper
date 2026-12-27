@@ -137,7 +137,7 @@ def lade_cloud_daten() -> pd.DataFrame:
             wahl_whg = st.session_state["aktive_whg"]
             whg_geraete = [e for e in haus_eintraege if e["nutzeinheit_whg"] == wahl_whg]
             basis_info = whg_geraete[0]
-                st.markdown(f"### 4️⃣ Heizkörper-Checkliste für: {wahl_whg}")
+            st.markdown(f"### 4️⃣ Heizkörper-Checkliste für: {wahl_whg}")
             cloud_ids = set(erledigte_df["sap_equipment_id"].dropna().tolist()) if not erledigte_df.empty else set()
             erledigte_ids = cloud_ids.union(st.session_state.get("erledigte_session", set()))
 
