@@ -44,7 +44,7 @@ def agent_1_vision(bilder_bytes: list[bytes]) -> VisionErgebnis:
 
         import time
     letzter_fehler = None
-    for modell_name in ["gemini-2.5-flash", "gemini-2.5-flash", "gemini-2.5-pro"]:
+    for modell_name in ["gemini-3.5-flash", "gemini-3.5-flash", "gemini-3.5-pro"]:
         try:
             response = client.models.generate_content(
                 model=modell_name,
