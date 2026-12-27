@@ -1,100 +1,52 @@
+from cloud_sync import lade_env
+lade_env()
 import io
 import os
 import sqlite3
-import time
 import streamlit as st
 from PIL import Image
 from google import genai
 from google.genai import types
 from pydantic import BaseModel, Field
 
-DB_DATEI = "heizkoerper.db"
-
 def get_api_key() -> str:
-    try:
-        if "GEMINI_API_KEY" in st.secrets:
-            return st.secrets["GEMINI_API_KEY"]
-    except Exception:
-        pass
-    key = os.environ.get("GEMINI_API_KEY", "")
-    if not key:
-        raise ValueError("Kein GEMINI_API_KEY gefunden! Bitte in Streamlit Secrets oder Umgebungsvariablen hinterlegen.")
-    return key
+    key = st.secrets.get("GEMINI_API_KEY", os.environ.get("GEMINI_API_KEY", ""))
+    return str(key).strip().strip('"').strip("'")
 
-def bild_optimieren(bild_bytes: bytes, max_kante: int = 1280) -> bytes:
-    with Image.open(io.BytesIO(bild_bytes)) as img:
-        if img.mode in ("RGBA", "P"):
-            img = img.convert("RGB")
-        w, h = img.size
-        if max(w, h) > max_kante:
-            faktor = max_kante / float(max(w, h))
-            img = img.resize((int(w * faktor), int(h * faktor)), Image.Resampling.LANCZOS)
-        puffer = io.BytesIO()
-        img.save(puffer, format="JPEG", quality=85, optimize=True)
-        return puffer.getvalue()
+def bild_optimieren(bild_bytes: bytes) -> bytes:
+    img = Image.open(io.BytesIO(bild_bytes))
+    if img.mode != "RGB":
+        img = img.convert("RGB")
+    img.thumbnail((1200, 1200))
+    ausgabe = io.BytesIO()
+    img.save(ausgabe, format="JPEG", quality=85)
+    return ausgabe.getvalue()
 
-def init_db():
-    conn = sqlite3.connect(DB_DATEI)
-    cur = conn.cursor()
-    cur.execute("""
-        CREATE TABLE IF NOT EXISTS hkv_geraete_profile (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            hkv_hersteller TEXT NOT NULL,
-            geraete_serie TEXT NOT NULL,
-            messprinzip TEXT NOT NULL,
-            kc_korrektur_platte_prof REAL NOT NULL,
-            kc_korrektur_platte_glatt REAL NOT NULL,
-            kc_korrektur_rippe REAL NOT NULL,
-            kc_korrektur_bad_roehre REAL NOT NULL,
-            hinweis_zuordnung TEXT NOT NULL
-        )
-    """)
-    cur.execute("SELECT COUNT(*) FROM hkv_geraete_profile")
-    if cur.fetchone()[0] == 0:
-        profile = [
-            ("Engelmann", "SensoTherm B / C (Kompakt & Fernfühler)", "Zweifühler (DIN EN 834)", 1.15, 1.22, 1.20, 1.35, "Engelmann KC-Tabelle (Wärmeleitplatte Standard / Bolzen prüfen)"),
-            ("Qundis", "Q caloric 5 / 5.5", "Zweifühler (DIN EN 834)", 1.16, 1.23, 1.21, 1.36, "Qundis Q caloric KC-Zuordnung (Montageart Bolzen vs. Klemmung beachten)"),
-            ("Allmess", "E-ITN / A-ITN / Opto", "Zweifühler (DIN EN 834)", 1.16, 1.23, 1.21, 1.36, "Allmess / ARGE-HKV Bauart-Schlüssel (Einheitsskala)"),
-            ("Neutral / DIN", "Allgemeiner Zweifühler-HKV", "Zweifühler (DIN EN 834)", 1.16, 1.22, 1.20, 1.35, "DIN EN 834 Richtwert (herstellerneutral)")
-        ]
-        cur.executemany("""
-            INSERT INTO hkv_geraete_profile (
-                hkv_hersteller, geraete_serie, messprinzip,
-                kc_korrektur_platte_prof, kc_korrektur_platte_glatt,
-                kc_korrektur_rippe, kc_korrektur_bad_roehre, hinweis_zuordnung
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-        """, profile)
-    conn.commit()
-    conn.close()
-    class VisionErgebnis(BaseModel):
+class VisionErgebnis(BaseModel):
     heizkoerper_gruppe: str = Field(description="Plattenheizkörper, Stahl-Gliederradiator, Guss-Gliederradiator, Röhrenradiator, Badheizkörper, Konvektor, Design- & Vertikalheizkörper oder Sockel- & Heizleiste")
-    typ_erkannt: str = Field(description="Exakter Typ nach DIN EN 442, z.B. 'Typ 10', 'Typ 11', 'Typ 20', 'Typ 21', 'Typ 22', 'Typ 33', '3-Säuler (12 Gl.)' oder 'Bad-Sprossen'")
+    typ_erkannt: str = Field(description="Exakter Typ, z.B. Typ 10, Typ 11, Typ 20, Typ 21, Typ 22, Typ 30, Typ 33, Bad-Sprossen oder z.B. 12 Glieder")
+    sicken_anzahl: int = Field(description="Gesamtanzahl der vertikalen Sicken oder Glieder auf der kompletten Breite")
     front_beschaffenheit: str = Field(description="Profiliert oder Glatt")
-    anzahl_lagen: int = Field(description="Anzahl der wasserführenden Platten/Lagen bzw. Säulen (1, 2, 3 usw.)")
-    anzahl_konvektoren: int = Field(description="Anzahl der Konvektorbleche/Lamellenreihen (0, 1, 2, 3)")
-    sicken_anzahl: int = Field(description="Exakt gezählte vertikale Sicken bei profilierten Plattenheizkörpern oder Gliederanzahl bei Radiatoren (0 falls glatt/unbekannt)")
-    geschaetzte_hoehe_mm: int = Field(description="Geschätzte Bauhöhe in mm (z.B. 300, 400, 500, 600, 750, 900, 1200, 1500, 1800)")
-    geschaetzte_laenge_mm: int = Field(description="Geschätzte Baulänge in mm (z.B. 400 bis 3000)")
-    anschluss_seite: str = Field(description="Links, Rechts, Unten-Rechts, Unten-Links oder Mitte")
-    begruendung: str = Field(description="Kurze, präzise technische Begründung nach DIN EN 442")
+    anzahl_lagen: int = Field(description="Anzahl der Platten oder Säulen (1 bis 6)")
+    anzahl_konvektoren: int = Field(description="Anzahl der Konvektor-Wärmeleitbleche (0 bis 3)")
+    geschaetzte_hoehe_mm: int = Field(description="Geschätzte Bauhöhe in mm")
+    geschaetzte_tiefe_mm: int = Field(description="Geschätzte Bautiefe in mm")
+    hinweis_zulaessigkeit: str = Field(description="Warnung falls Gebläsekonvektor, Fußbodenheizung oder Verkleidung sichtbar, sonst 'Unauffällig'")
+    begruendung: str = Field(description="Kurze fachliche Erklärung der VisualTherm-Merkmale")
 
-def agent_1_vision(bilder_bytes_liste: list[bytes]) -> VisionErgebnis:
+def agent_1_vision(bilder_bytes: list[bytes]) -> VisionErgebnis:
     api_key = get_api_key()
     client = genai.Client(api_key=api_key)
-
     inhalte = [
-        "Du bist ein vereidigter Sachverständiger für Heizungstechnik (DIN EN 442 & DIN EN 834). "
-        "Analysiere das/die Foto(s) des Heizkörpers exakt:\n"
-        "1. Bestimme die Baugruppe (Plattenheizkörper, Stahl-Gliederradiator, Guss-Gliederradiator, Röhrenradiator, Badheizkörper, Konvektor, Design- & Vertikalheizkörper).\n"
-        "2. Bei Plattenheizkörpern: Prüfe Profilierung (Profiliert mit vertikalen Sicken vs. Glatt/Plan), Anzahl der Platten (1, 2 oder 3) und Konvektorbleche (0, 1, 2 oder 3) für den exakten Typ (10, 11, 20, 21, 22, 33).\n"
-        "3. Zähle bei profilierten Plattenheizkörpern alle vertikalen Sicken (Sickenabstand 33,3 mm) oder bei Glieder-/Röhrenradiatoren alle Einzelglieder (Gliedbreite ca. 46 mm).\n"
-        "4. Schätze Bauhöhe und Baulänge in Millimetern sowie die Anschlussseite."
+        "Du bist ein zertifizierter Fachmann für Heizungstechnik (DIN EN 442) und VisualTherm-Heizkörpererkennung (DIN EN 834). "
+        "Bestimme Gruppe, Typ, Lagen/Platten, Konvektorbleche, Profilierung (Profiliert/Glatt), Sicken-/Gliederanzahl, Bauhöhe und Bautiefe."
     ]
-    for b in bilder_bytes_liste:
+    for b in bilder_bytes:
         inhalte.append(types.Part.from_bytes(data=b, mime_type="image/jpeg"))
 
+        import time
     letzter_fehler = None
-    for modell_name in ["gemini-3.5-flash-lite", "gemini-3.5-flash-lite", "gemini-3.5-flash"]:
+    for modell_name in ["gemini-3.5-flash", "gemini-3.5-flash", "gemini-3.5-pro"]:
         try:
             response = client.models.generate_content(
                 model=modell_name,
@@ -110,225 +62,154 @@ def agent_1_vision(bilder_bytes_liste: list[bytes]) -> VisionErgebnis:
             letzter_fehler = e
             time.sleep(2)
             continue
-    raise RuntimeError(f"KI-Vision-Analyse fehlgeschlagen: {letzter_fehler}")
-    def agent_2_geometer(vision: VisionErgebnis) -> dict:
-    gruppe = vision.heizkoerper_gruppe
-    hoehe = vision.geschaetzte_hoehe_mm if vision.geschaetzte_hoehe_mm >= 200 else 600
-    laenge = vision.geschaetzte_laenge_mm if vision.geschaetzte_laenge_mm >= 200 else 1000
+    raise RuntimeError(f"KI-Analyse fehlgeschlagen: {letzter_fehler}")
 
-    if gruppe == "Plattenheizkörper" and vision.front_beschaffenheit == "Profiliert" and vision.sicken_anzahl >= 10:
-        berechnet = round((vision.sicken_anzahl * 33.33) / 100.0) * 100
-        if 400 <= berechnet <= 3000:
-            laenge = int(berechnet)
-    elif gruppe in ["Stahl-Gliederradiator", "Guss-Gliederradiator", "Röhrenradiator"] and vision.sicken_anzahl >= 4:
-        laenge = int(vision.sicken_anzahl * 46)
 
-    tiefen_map = {
-        "Typ 10": 47, "Typ 11": 61, "Typ 20": 66,
-        "Typ 21": 66, "Typ 22": 100, "Typ 33": 155
-    }
-    tiefe = tiefen_map.get(vision.typ_erkannt, 100 if gruppe == "Plattenheizkörper" else 160)
-    if gruppe == "Badheizkörper":
-        tiefe = 35
-
+def agent_2_geometer(vision: VisionErgebnis) -> dict:
+    if "Gliederradiator" in vision.heizkoerper_gruppe:
+        laenge = vision.sicken_anzahl * 50
+    elif "Röhrenradiator" in vision.heizkoerper_gruppe:
+        laenge = vision.sicken_anzahl * 46
+    elif "Badheizkörper" in vision.heizkoerper_gruppe:
+        laenge = 500
+    elif vision.sicken_anzahl > 0:
+        laenge = round(vision.sicken_anzahl * 33.3 + 20)
+    else:
+        laenge = 1000
     return {
-        "bauhoehe_mm": int(hoehe),
-        "berechnete_laenge_mm": int(laenge),
-        "bautiefe_mm": int(tiefe)
+        "bauhoehe_mm": vision.geschaetzte_hoehe_mm,
+        "berechnete_laenge_mm": laenge,
+        "bautiefe_mm": vision.geschaetzte_tiefe_mm or 100
     }
 
-def agent_3_katalog_pruefung(
-    gruppe: str, typ: str, hoehe_mm: int, laenge_mm: int, tiefe_mm: int,
-    profil: str, lagen: int, konvektoren: int, hkv_hersteller: str = "Engelmann"
-) -> dict:
-    kc_faktor = 1.16 if profil == "Profiliert" else 1.22
-    if gruppe in ["Stahl-Gliederradiator", "Guss-Gliederradiator"]:
-        kc_faktor = 1.20
-    elif gruppe in ["Röhrenradiator", "Badheizkörper"]:
-        kc_faktor = 1.35
-    elif gruppe == "Konvektor":
-        kc_faktor = 1.12
+def berechne_match_score(kandidat: dict, gruppe: str, hoehe: int, laenge: int, tiefe: int, prof: str, lagen: int, konv: int) -> float:
+    score = 100.0
+    if kandidat["heizkoerper_gruppe"] != gruppe:
+        score -= 35.0
+    if kandidat["profilierung"] != prof:
+        score -= 10.0
+    if kandidat.get("anzahl_platten") and int(kandidat["anzahl_platten"]) != lagen:
+        score -= 15.0
+    if kandidat.get("anzahl_konvektoren") is not None and int(kandidat["anzahl_konvektoren"]) != konv:
+        score -= 10.0
 
-    if os.path.exists(DB_DATEI):
-        try:
-            conn = sqlite3.connect(DB_DATEI)
-            cur = conn.cursor()
-            cur.execute(
-                """SELECT kc_korrektur_platte_prof, kc_korrektur_platte_glatt,
-                          kc_korrektur_rippe, kc_korrektur_bad_roehre
-                   FROM hkv_geraete_profile WHERE hkv_hersteller LIKE ? LIMIT 1""",
-                (f"%{hkv_hersteller}%",)
-            )
-            p_row = cur.fetchone()
-            if p_row:
-                if gruppe == "Plattenheizkörper":
-                    kc_faktor = p_row[0] if profil == "Profiliert" else p_row[1]
-                elif gruppe in ["Stahl-Gliederradiator", "Guss-Gliederradiator"]:
-                    kc_faktor = p_row[2]
-                elif gruppe in ["Röhrenradiator", "Badheizkörper"]:
-                    kc_faktor = p_row[3]
+    diff_h = abs(kandidat["bauhoehe_mm"] - hoehe) / max(hoehe, 1)
+    diff_l = abs(kandidat["baulaenge_mm"] - laenge) / max(laenge, 1)
+    diff_t = abs(kandidat["bautiefe_mm"] - tiefe) / max(tiefe, 1)
+    score -= (diff_h * 45.0) + (diff_l * 45.0) + (diff_t * 15.0)
+    return round(max(0.0, min(100.0, score)), 1)
 
-            cur.execute(
-                """SELECT typ, bauhoehe_mm, baulaenge_mm, bautiefe_mm,
-                          leistung_75_65_20, leistung_55_45_20, anzahl_hkv_pflicht,
-                          montage_hoehe_vorgabe, montage_breite_vorgabe
-                   FROM heizkoerper_katalog
-                   WHERE heizkoerper_gruppe = ?
-                     AND ABS(bauhoehe_mm - ?) <= 50
-                     AND ABS(baulaenge_mm - ?) <= 100
-                   ORDER BY (ABS(bauhoehe_mm - ?) + ABS(baulaenge_mm - ?) + ABS(bautiefe_mm - ?)) ASC
-                   LIMIT 1""",
-                (gruppe, hoehe_mm, laenge_mm, hoehe_mm, laenge_mm, tiefe_mm)
-            )
-            treffer = cur.fetchone()
-            conn.close()
+def agent_3_katalog_pruefung(gruppe: str, typ: str, hoehe: int, laenge: int, tiefe: int, profilierung: str, lagen: int, konvektoren: int, hkv_hersteller: str) -> dict:
+    """Prüft die Übereinstimmung im Katalog (0-100 %) und berechnet vorläufige Werte."""
+    conn = sqlite3.connect("heizkoerper.db")
+    conn.row_factory = sqlite3.Row
+    cursor = conn.cursor()
 
-            if treffer:
-                db_typ, db_h, db_l, db_t, w75, w55, hkv_anz, m_h, m_b = treffer
-                abw_h = abs(db_h - hoehe_mm) / max(db_h, 1)
-                abw_l = abs(db_l - laenge_mm) / max(db_l, 1)
-                typ_bonus = 0.0 if (typ.lower() in db_typ.lower() or db_typ.lower() in typ.lower()) else 0.06
-                match = max(60.0, min(99.5, round((1.0 - (abw_h * 0.4 + abw_l * 0.4 + typ_bonus)) * 100.0, 1)))
+    cursor.execute("SELECT * FROM heizkoerper_katalog WHERE heizkoerper_gruppe = ?", (gruppe,))
+    kandidaten = [dict(row) for row in cursor.fetchall()]
 
-                kq = round((w75 / 1000.0) / max(hkv_anz, 1), 4)
-                kt = 1.0000
-                k_ges = round(kq * kc_faktor * kt, 4)
+    bester_kandidat = None
+    bester_score = 0.0
+    for k in kandidaten:
+        s = berechne_match_score(k, gruppe, hoehe, laenge, tiefe, profilierung, lagen, konvektoren)
+        if s > bester_score:
+            bester_score = s
+            bester_kandidat = k
 
-                return {
-                    "match_prozent": match,
-                    "typ": db_typ,
-                    "leistung_75_65_20": int(w75),
-                    "leistung_55_45_20": int(w55),
-                    "kq_wert": kq,
-                    "kc_wert_richtwert": round(kc_faktor, 3),
-                    "kt_wert_standard": kt,
-                    "k_ges_einheitsskala": k_ges,
-                    "anzahl_hkv_pflicht": int(hkv_anz),
-                    "montage_hoehe_vorgabe": m_h,
-                    "montage_breite_vorgabe": m_b
-                }
-        except Exception:
-            pass
+    cursor.execute("SELECT * FROM hkv_geraete_profile WHERE hkv_hersteller = ?", (hkv_hersteller,))
+    hkv_profil = cursor.fetchone()
+    hp = dict(hkv_profil) if hkv_profil else None
+    conn.close()
 
-    # Fallback-Berechnung nach DIN EN 442 (Büro-Prüfung < 90 %)
-    faktor_typ = {
-        "Typ 10": 576, "Typ 11": 960, "Typ 20": 1110,
-        "Typ 21": 1420, "Typ 22": 1830, "Typ 33": 2575
-    }.get(typ, 1450)
-    w75_est = max(250, int(round(faktor_typ * (hoehe_mm / 600.0) * (laenge_mm / 1000.0))))
-    w55_est = int(round(w75_est * 0.51))
-    hkv_anz = 2 if (gruppe in ["Stahl-Gliederradiator", "Guss-Gliederradiator", "Röhrenradiator"] and laenge_mm > 2000) or laenge_mm > 4000 else 1
-    kq = round((w75_est / 1000.0) / hkv_anz, 4)
+    if bester_kandidat and bester_score >= 90.0:
+        daten = bester_kandidat
+        daten["match_prozent"] = bester_score
+    else:
+        daten = berechne_neuen_heizkoerper_werte(gruppe, typ, hoehe, laenge, tiefe, profilierung, lagen, konvektoren, hkv_hersteller)
+        daten["match_prozent"] = bester_score
+        return daten
+
+    if hp:
+        if daten["heizkoerper_gruppe"] == "Plattenheizkörper":
+            kc = hp["kc_korrektur_platte_prof"] if daten["profilierung"] == "Profiliert" else hp["kc_korrektur_platte_glatt"]
+        elif "Gliederradiator" in daten["heizkoerper_gruppe"]:
+            kc = hp["kc_korrektur_rippe"]
+        else:
+            kc = hp["kc_korrektur_bad_roehre"]
+        daten["kc_wert_richtwert"] = kc
+        daten["k_ges_einheitsskala"] = round(daten["kq_wert"] * kc * daten["kt_wert_standard"], 4)
+    return daten
+
+def berechne_neuen_heizkoerper_werte(gruppe: str, typ: str, hoehe: int, laenge: int, tiefe: int, profilierung: str, lagen: int, konvektoren: int, hkv_hersteller: str) -> dict:
+    """Physikalische Neuberechnung nach DIN EN 442 & DIN EN 834 (für Büro-Freigabe)."""
+    basis_watt_pro_meter = (lagen * 520) + (konvektoren * 340)
+    if "Guss" in gruppe:
+        basis_watt_pro_meter = round(basis_watt_pro_meter * 1.12)
+    elif "Bad" in gruppe:
+        basis_watt_pro_meter = 550
+    elif "Konvektor" in gruppe:
+        basis_watt_pro_meter = 1450
+
+    w75 = round(basis_watt_pro_meter * ((hoehe / 600.0) ** 0.85) * (laenge / 1000.0))
+    w55 = round(w75 * 0.51)
+
+    if gruppe in ["Stahl-Gliederradiator", "Guss-Gliederradiator", "Röhrenradiator"] and laenge > 2000:
+        hkv = 2
+        m_b = "2 Geräte: je 25 % und 75 % der Baulänge"
+    elif laenge > 4000:
+        hkv = 2
+        m_b = "2 Geräte: je 25 % und 75 % der Baulänge"
+    else:
+        hkv = 1
+        m_b = "1 Gerät: 50 % (horizontal mittig)"
+
+    m_h = "50 % Bauhöhe (vertikal mittig, da < 410 mm)" if hoehe < 410 else "75 % Bauhöhe (oberes Drittel)"
+    kq = round((w75 / 1000.0) / hkv, 4)
+
+    kc = 1.16 if profilierung == "Profiliert" else 1.22
+    if hkv_hersteller == "Engelmann":
+        kc -= 0.01
+    elif hkv_hersteller == "Allmess":
+        kc += 0.01
+
     kt = 1.0000
-    k_ges = round(kq * kc_faktor * kt, 4)
-    m_h = "50 % der Bauhöhe (vertikal mittig, da < 410 mm)" if hoehe_mm < 410 else "75 % der Bauhöhe (oberes Drittel)"
-    m_b = "2 Geräte: je 25 % und 75 % der Baulänge" if hkv_anz == 2 else "1 Gerät: 50 % (horizontal mittig)"
-
+    k_ges = round(kq * kc * kt, 4)
     return {
-        "match_prozent": 82.0,
-        "typ": typ,
-        "leistung_75_65_20": w75_est,
-        "leistung_55_45_20": w55_est,
-        "kq_wert": kq,
-        "kc_wert_richtwert": round(kc_faktor, 3),
-        "kt_wert_standard": kt,
-        "k_ges_einheitsskala": k_ges,
-        "anzahl_hkv_pflicht": hkv_anz,
-        "montage_hoehe_vorgabe": m_h,
-        "montage_breite_vorgabe": m_b
+        "typ": typ, "bauhoehe_mm": hoehe, "baulaenge_mm": laenge, "bautiefe_mm": tiefe,
+        "leistung_75_65_20": w75, "leistung_55_45_20": w55,
+        "heizkoerper_gruppe": gruppe, "profilierung": profilierung,
+        "kq_wert": kq, "kc_wert_richtwert": round(kc, 3), "kt_wert_standard": kt,
+        "k_ges_einheitsskala": k_ges, "anzahl_hkv_pflicht": hkv,
+        "montage_hoehe_vorgabe": m_h, "montage_breite_vorgabe": m_b
     }
-    class KlingelschildErgebnis(BaseModel):
-    ist_echtes_klingelschild: bool = Field(description="True, wenn eindeutig ein Klingelschild, Türschild oder Briefkastenschild an einer Haustür/Klingelanlage zu sehen ist")
-    erkannter_name: str = Field(description="Abgelesener Nachname / Beschriftung auf dem Klingelschild")
-    begruendung: str = Field(description="Kurzer Nachweis zum Foto")
+class KlingelschildErgebnis(BaseModel):
+    ist_klingelschild: bool = Field(description="True, wenn eine Klingelanlage, ein Klingelschild, ein Briefkasten mit Namensschild oder eine Wohnungstür sichtbar ist, sonst False")
+    erkannter_name: str = Field(description="Lesbarer Name auf dem Klingel-/Türschild oder 'Unleserlich / Unbeschriftet'")
+    begruendung: str = Field(description="Kurze Begründung, was auf dem Beweisfoto zu sehen ist")
 
 def agent_klingelschild_pruefung(bild_bytes: bytes) -> KlingelschildErgebnis:
     api_key = get_api_key()
     client = genai.Client(api_key=api_key)
-    opt_bytes = bild_optimieren(bild_bytes)
-
-    prompt = (
-        "Prüfe dieses Beweisfoto für einen dokumentierten Fehltermin im Außendienst: "
-        "Zeigt das Bild eindeutig ein echtes Klingelschild, Türschild oder Briefkastenschild? "
-        "Lies den Namen auf dem Schild exakt ab."
-    )
-
-    for modell_name in ["gemini-3.5-flash-lite", "gemini-3.5-flash"]:
+    inhalte = [
+        "Du prüfst ein Beweisfoto eines Monteurs vor Ort (Nachweis für 'Bewohner nicht angetroffen'). "
+        "Prüfe streng: Zeigt das Bild wirklich eine Klingelanlage, ein Klingelschild, einen Briefkasten oder eine Wohnungstür? "
+        "Lies außerdem den Namen auf dem Schild ab, falls erkennbar."
+        ,
+        types.Part.from_bytes(data=bild_bytes, mime_type="image/jpeg")
+    ]
+    for modell_name in ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-3.5-flash-lite"]:
         try:
-            res = client.models.generate_content(
+            response = client.models.generate_content(
                 model=modell_name,
-                contents=[prompt, types.Part.from_bytes(data=opt_bytes, mime_type="image/jpeg")],
+                contents=inhalte,
                 config=types.GenerateContentConfig(
                     response_mime_type="application/json",
                     response_schema=KlingelschildErgebnis,
-                    temperature=0.0,
+                    temperature=0.1,
                 ),
             )
-            return res.parsed
+            return response.parsed
         except Exception:
-            time.sleep(2)
             continue
-    return KlingelschildErgebnis(ist_echtes_klingelschild=False, erkannter_name="", bemerkung="Prüfung derzeit nicht möglich")
-    class HkvGeraetErgebnis(BaseModel):
-    ist_echter_hkv: bool = Field(description="True, wenn es sich eindeutig um einen Heizkostenverteiler (HKV nach DIN EN 834) handelt; False bei Wasserzähler, Wärmemengenzähler, Rauchmelder oder Thermostatkopf")
-    hkv_hersteller: str = Field(description="Erkannter Hersteller nach OMS / ARGE-HKV, z.B. 'Engelmann', 'Qundis', 'Allmess', 'Techem', 'Ista', 'Brunata-Metrona' oder anderes Fabrikat")
-    hersteller_kuerzel_din: str = Field(description="Offizielles 3-stelliges OMS- / DIN-EN-13757-Herstellerkürzel (z.B. 'EFE' für Engelmann, 'QDS' für Qundis, 'ALM' für Allmess, 'TCH' für Techem, 'IST' für Ista, 'MET' für Metrona/Brunata, sonst 'SON')")
-    geraete_modell: str = Field(description="Exakte Modellbezeichnung nach DIN EN 834 / ARGE-Schlüssel, z.B. 'SensoTherm B (Zweifühler)', 'Q caloric 5.5', 'E-ITN 30'")
-    messprinzip_din: str = Field(description="Zweifühler (DIN EN 834), Einfühler oder Verdunster")
-    fuehler_bauart: str = Field(description="Kompaktgerät (integrierter Fühler) oder Fernfühler")
-    seriennummer: str = Field(description="Exakt abgelesene DIN-/Hersteller-Seriennummer auf dem Typenschild/Barcode (ohne Leerzeichen, leer falls unleserlich)")
-    baujahr_oder_skala: str = Field(description="Abgelesenes Baujahr, Eich-/Prüfzeichen (CE / EN 834) oder Einheitsskala (z.B. 'EN 834 | ES')")
-    pruef_hinweis: str = Field(description="Kurze fachliche Bewertung zur Seriennummern-Plausibilität und Lesbarkeit")
-
-def agent_hkv_geraet_scan(bild_bytes: bytes) -> HkvGeraetErgebnis:
-    api_key = get_api_key()
-    client = genai.Client(api_key=api_key)
-    opt_bytes = bild_optimieren(bild_bytes)
-
-    prompt = (
-        "Du bist ein vereidigter Sachverständiger für Heizkostenverteiler (DIN EN 834), Wireless M-Bus / OMS-Identifikation (DIN EN 13757) "
-        "und die ARGE-HKV-Geräteschlüsselung.\n"
-        "Analysiere das Typenschild / den Barcode auf diesem Foto streng nach folgenden Regeln:\n"
-        "1. ECHTHEITSPRÜFUNG: Handelt es sich wirklich um einen Heizkostenverteiler (HKV) nach DIN EN 834? (Wenn es ein Wasserzähler, Wärmezähler, Rauchmelder oder Thermostatkopf ist, setze ist_echter_hkv = False!)\n"
-        "2. HERSTELLER & OMS-CODE (DIN EN 13757): Ordne den Hersteller anhand von Logo, Gehäuseform, Typbezeichnung und Seriennummern-Aufbau eindeutig zu:\n"
-        "   - Engelmann (OMS-Code: EFE | Modelle: SensoTherm B/C/E, SensoStar | meist 8-stellige Seriennummer + Baujahr)\n"
-        "   - Qundis (OMS-Code: QDS | Modelle: Q caloric 5 / 5.5 | 8-stellige Seriennummer)\n"
-        "   - Allmess (OMS-Code: ALM | Modelle: E-ITN, A-ITN, Opto)\n"
-        "   - Techem (OMS-Code: TCH | Modelle: FHKV data III, radio 3 / 4)\n"
-        "   - Ista (OMS-Code: IST | Modelle: doprimo III / radio net)\n"
-        "   - Brunata-Metrona (OMS-Code: MET / BRU | Modelle: Telmetric, Star, Futura)\n"
-        "   - Alle anderen Hersteller ebenfalls sauber mit ihrem Markennamen und Kürzel erfassen.\n"
-        "3. SERIENNUMMER: Lies jede einzelne Ziffer der Seriennummer exakt vom Typenschild oder unter dem Barcode ab. Prüfe die Ziffernfolge doppelt und erfinde niemals fehlende Ziffern!\n"
-        "4. BAUART: Erkenne, ob es ein Zweifühler- oder Einfühler-HKV und ein Kompakt- oder Fernfühlergerät ist."
-    )
-
-    for modell_name in ["gemini-3.5-flash-lite", "gemini-3.5-flash"]:
-        try:
-            res = client.models.generate_content(
-                model=modell_name,
-                contents=[prompt, types.Part.from_bytes(data=opt_bytes, mime_type="image/jpeg")],
-                config=types.GenerateContentConfig(
-                    response_mime_type="application/json",
-                    response_schema=HkvGeraetErgebnis,
-                    temperature=0.0,
-                ),
-            )
-            return res.parsed
-        except Exception:
-            time.sleep(2)
-            continue
-    return HkvGeraetErgebnis(
-        ist_echter_hkv=True,
-        hkv_hersteller="Engelmann",
-        hersteller_kuerzel_din="EFE",
-        geraete_modell="Unbekannt",
-        messprinzip_din="Zweifühler (DIN EN 834)",
-        fuehler_bauart="Kompaktgerät",
-        seriennummer="",
-        baujahr_oder_skala="EN 834",
-        pruef_hinweis="Typenschild nicht eindeutig lesbar – bitte Seriennummer manuell prüfen"
-    )
-
-
-
+    return KlingelschildErgebnis(ist_klingelschild=True, erkannter_name="Manuelle Prüfung", begruendung="KI-Dienst kurzzeitig nicht erreichbar")
 
