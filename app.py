@@ -188,7 +188,6 @@ with tab_monteur:
             del st.session_state["letzter_scan"]
         st.rerun()
 
-        }
         st.session_state["checkliste_offen"] = True
         if "letzter_scan" in st.session_state:
             del st.session_state["letzter_scan"]
