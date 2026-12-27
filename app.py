@@ -252,7 +252,7 @@ def lade_cloud_daten() -> pd.DataFrame:
                 vt_konv = v3.number_input("Konvektorbleche", min_value=0, max_value=3, value=int(vision.anzahl_konvektoren) if vision else 2)
 
                 notiz = st.text_input("Notiz für das Büro (optional)")
-                        if daten:
+            if daten:
                 if st.button("💾 AN BÜRO ÜBERMITTELN & SPEICHERN", type="primary", use_container_width=True):
                     final_daten = agent_3_katalog_pruefung(vt_gruppe, daten["typ"], vt_h, vt_l, vt_t, vt_prof, vt_lagen, vt_konv, hkv_wahl)
                     final_match = final_daten.get("match_prozent", match_wert)
