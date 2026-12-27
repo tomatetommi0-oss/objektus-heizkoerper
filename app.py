@@ -207,21 +207,25 @@ with tab_monteur:
                 st.session_state["checkliste_offen"] = False
                 st.rerun()
 
-            bilder_dateien = st.file_uploader("📸 Foto aufnehmen (1x frontal + 1x von oben)", accept_multiple_files=True, key="m_uploader")
+                        bilder_dateien = st.file_uploader("📸 Foto aufnehmen (1x frontal + 1x von oben)", type=["jpg", "jpeg", "png", "webp", "heic"], accept_multiple_files=True, key="m_uploader")
             if bilder_dateien:
                 if st.button("🚀 FOTO PRÜFEN", type="primary", use_container_width=True):
-                    with st.spinner("🤖 KI prüft Katalog-Übereinstimmung..."):
-                        optimierte = [bild_optimieren(f.getvalue()) for f in bilder_dateien]
-                        vision = agent_1_vision(optimierte)
-                        masse = agent_2_geometer(vision)
-                        daten = agent_3_katalog_pruefung(
-                            vision.heizkoerper_gruppe, vision.typ_erkannt,
-                            masse["bauhoehe_mm"], masse["berechnete_laenge_mm"], masse["bautiefe_mm"],
-                            vision.front_beschaffenheit, vision.anzahl_lagen, vision.anzahl_konvektoren,
-                            vorlage.get("hkv_hersteller", "Qundis")
-                        )
-                        st.session_state["letzter_scan"] = {"vision": vision, "daten": daten}
-                        st.rerun()
+                    try:
+                        with st.spinner("🤖 KI prüft Katalog-Übereinstimmung..."):
+                            optimierte = [bild_optimieren(f.getvalue()) for f in bilder_dateien]
+                            vision = agent_1_vision(optimierte)
+                            masse = agent_2_geometer(vision)
+                            daten = agent_3_katalog_pruefung(
+                                vision.heizkoerper_gruppe, vision.typ_erkannt,
+                                masse["bauhoehe_mm"], masse["berechnete_laenge_mm"], masse["bautiefe_mm"],
+                                vision.front_beschaffenheit, vision.anzahl_lagen, vision.anzahl_konvektoren,
+                                vorlage.get("hkv_hersteller", "Qundis")
+                            )
+                            st.session_state["letzter_scan"] = {"vision": vision, "daten": daten}
+                            st.rerun()
+                    except Exception as scan_fehler:
+                        st.error(f"❌ Foto-Prüfung unterbrochen: {scan_fehler}")
+
 
             match_wert = 0.0
             daten = None
