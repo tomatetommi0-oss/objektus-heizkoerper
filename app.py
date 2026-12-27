@@ -439,8 +439,6 @@ with tab_buero:
         m1.metric("Heizkörper", f"{len(df)} Stk.")
         m2.metric("Gesamtleistung", f"{round(df['leistung_75_65_20'].sum() / 1000, 2)} kW")
         m3.metric("Erfasste Fläche", f"{round(df['qm_raum'].sum(), 1)} m²")
-        m4.metric("HKV gesamt", f"{int(df['anzahl_hkv'].sum())} Stk.")
-
                 st.markdown("### 📋 Einzelübersicht aller erfassten Heizkörper (1 Zeile pro Gerät)")
         anzeige_df = df.copy()
         if "created_at" in anzeige_df.columns:
@@ -475,7 +473,6 @@ with tab_buero:
         })
         st.dataframe(kompakt_df, use_container_width=True, hide_index=True)
 
-
         csv = df.to_csv(index=False, sep=";").encode("utf-8-sig")
         st.download_button(
             "📥 SAP Business One Import-Datei (CSV) herunterladen",
@@ -503,6 +500,7 @@ with tab_sap:
     if sap_csv:
         st.session_state["sap_liste"] = lade_sap_demo_oder_csv(sap_csv)
         st.success(f"✅ {len(st.session_state['sap_liste'])} Verortungen geladen!")
+
 
 
 
