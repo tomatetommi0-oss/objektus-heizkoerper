@@ -439,37 +439,79 @@ with tab_buero:
         m1.metric("Heizkörper", f"{len(df)} Stk.")
         m2.metric("Gesamtleistung", f"{round(df['leistung_75_65_20'].sum() / 1000, 2)} kW")
         m3.metric("Erfasste Fläche", f"{round(df['qm_raum'].sum(), 1)} m²")
-        st.markdown("### 📋 Einzelübersicht aller erfassten Heizkörper")
         anzeige_df = df.copy()
-        zeit_spalte = "erstellt_am" if "erstellt_am" in anzeige_df.columns else ("created_at" if "created_at" in anzeige_df.columns else None)
-        if zeit_spalte:
-            anzeige_df["Zeitstempel"] = pd.to_datetime(anzeige_df[zeit_spalte], errors="coerce").dt.strftime("%d.%m.%Y %H:%M").fillna("-")
+
+        # 1. Zeitstempel aus beliebiger Zeitspalte ermitteln
+        zeit_kandidaten = [c for c in anzeige_df.columns if any(k in c.lower() for k in ["created", "erstellt", "zeit", "time", "datum"])]
+        if zeit_kandidaten:
+            anzeige_df["Zeit"] = pd.to_datetime(anzeige_df[zeit_kandidaten[0]], errors="coerce").dt.strftime("%d.%m. %H:%M").fillna("-")
         else:
-            anzeige_df["Zeitstempel"] = "-"
+            anzeige_df["Zeit"] = "-"
+
+        # 2. Nutzeinheit kompakt formatieren (Whg. -> NE, links -> li, rechts -> re)
+        def kuerze_ne(text):
+            t = str(text)
+            t = t.replace("Whg.", "NE").replace("Wohnung", "NE")
+            t = t.replace("links", "li").replace("rechts", "re")
+            return t
+
+        if "nutzeinheit_whg" in anzeige_df.columns:
+            anzeige_df["Nutzeinheit"] = anzeige_df["nutzeinheit_whg"].apply(kuerze_ne)
+
+        # 3. Raumbezeichnungen auf kurze Messdienst-Kürzel bringen
+        raum_kuerzel = {
+            "Wohnzimmer": "WZ",
+            "Schlafzimmer": "SLZ",
+            "Kinderzimmer 1": "KIZI 1",
+            "Kinderzimmer 2": "KIZI 2",
+            "Küche": "KÜ",
+            "Badezimmer": "BAD",
+            "Gäste-WC": "WC",
+            "Flur / Diele": "FLUR",
+            "Arbeitszimmer": "ARB",
+            "Esszimmer": "ESS",
+            "Keller": "KEL",
+            "Sonstiger Raum": "SONST"
+        }
+        if "raum_bezeichnung" in anzeige_df.columns:
+            anzeige_df["Raum"] = anzeige_df["raum_bezeichnung"].replace(raum_kuerzel)
 
         spalten_wunsch = [
-            "Zeitstempel", "nutzeinheit_whg", "raum_bezeichnung", "typ",
+            "Zeit", "Nutzeinheit", "Raum", "typ",
             "leistung_75_65_20", "qm_raum", "kq_wert", "kc_wert", "kt_wert", "k_ges_faktor",
-            "bauhoehe_mm", "baulaenge_mm", "anzahl_hkv", "erfassungs_herkunft", "pruef_status"
+            "bauhoehe_mm", "baulaenge_mm", "anzahl_hkv", "pruef_status"
         ]
         vorhandene_spalten = [s for s in spalten_wunsch if s in anzeige_df.columns]
         kompakt_df = anzeige_df[vorhandene_spalten].rename(columns={
-            "nutzeinheit_whg": "Wohnung",
-            "raum_bezeichnung": "Raum",
-            "typ": "Heizkörper-Typ",
-            "leistung_75_65_20": "Leistung (W)",
-            "qm_raum": "Fläche (m²)",
+            "typ": "Typ",
+            "leistung_75_65_20": "Watt",
+            "qm_raum": "m²",
             "kq_wert": "KQ",
             "kc_wert": "KC",
             "kt_wert": "KT",
-            "k_ges_faktor": "K-Gesamt",
-            "bauhoehe_mm": "Höhe (mm)",
-            "baulaenge_mm": "Länge (mm)",
+            "k_ges_faktor": "K-Ges",
+            "bauhoehe_mm": "H (mm)",
+            "baulaenge_mm": "L (mm)",
             "anzahl_hkv": "HKV",
-            "erfassungs_herkunft": "Herkunft",
             "pruef_status": "Status"
         })
-        st.dataframe(kompakt_df, use_container_width=True, hide_index=True)
+
+        st.dataframe(
+            kompakt_df,
+            use_container_width=True,
+            hide_index=True,
+            column_config={
+                "Zeit": st.column_config.TextColumn("Zeit", width="small"),
+                "Nutzeinheit": st.column_config.TextColumn("Nutzeinheit", width="medium"),
+                "Raum": st.column_config.TextColumn("Raum", width="small"),
+                "Watt": st.column_config.NumberColumn("Watt", format="%d W", width="small"),
+                "m²": st.column_config.NumberColumn("m²", format="%.1f", width="small"),
+                "KQ": st.column_config.NumberColumn("KQ", format="%.4f", width="small"),
+                "KC": st.column_config.NumberColumn("KC", format="%.3f", width="small"),
+                "KT": st.column_config.NumberColumn("KT", format="%.2f", width="small"),
+                "K-Ges": st.column_config.NumberColumn("K-Ges", format="%.4f", width="small"),
+            }
+        )
 
 
 
