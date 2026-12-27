@@ -70,8 +70,8 @@ def lade_cloud_daten() -> pd.DataFrame:
         st.error(f"Supabase-Fehler: {e}")
         return pd.DataFrame()
         with tab_monteur:
-        sap_eintraege = st.session_state["sap_liste"]
-        erledigte_df = lade_cloud_daten()
+            sap_eintraege = st.session_state["sap_liste"]
+            erledigte_df = lade_cloud_daten()
 
     with st.container(border=True):
         st.markdown("### 1️⃣ Liegenschaft (SAP-Vorgabe)")
