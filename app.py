@@ -268,6 +268,7 @@ with tab_monteur:
 
                     neuer_eintrag = {
                         "erfassungs_herkunft": vorlage.get("quelle", "Monteur-App"),
+                        "erfasst_am": datetime.now().astimezone().isoformat(),
                         "sap_equipment_id": sap_eq_id,
                         "liegenschafts_nr": vorlage.get("liegenschafts_nr", ""),
                         "objekt_nr": vorlage.get("objekt_nr", ""),
