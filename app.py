@@ -223,8 +223,6 @@ with tab_monteur:
                             )
                             st.session_state["letzter_scan"] = {"vision": vision, "daten": daten}
                             st.rerun()
-                    except Exception as scan_fehler:
-                        st.error(f"❌ Foto-Prüfung unterbrochen: {scan_fehler}")
 
             match_wert = 0.0
             daten = None
