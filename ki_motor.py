@@ -195,7 +195,7 @@ def agent_klingelschild_pruefung(bild_bytes: bytes) -> KlingelschildErgebnis:
         ,
         types.Part.from_bytes(data=bild_bytes, mime_type="image/jpeg")
     ]
-    for modell_name in ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-3.5-flash-lite"]:
+    for modell_name in ["gemini-3.5-flash", "gemini-3.0-flash", "gemini-3.5-flash-lite"]:
         try:
             response = client.models.generate_content(
                 model=modell_name,
