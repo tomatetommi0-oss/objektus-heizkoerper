@@ -169,22 +169,31 @@ with tab_monteur:
             st.rerun()
 
     if st.button("➕  NEUEN RAUM / HEIZKÖRPER ANLEGEN", type="primary", use_container_width=True):
-            bilder_dateien = st.file_uploader("📸 Foto aufnehmen (1x frontal + 1x von oben)", type=["jpg", "jpeg", "png", "webp", "heic"], accept_multiple_files=True, key="m_uploader")
-            if bilder_dateien:
-                if st.button("🚀 FOTO PRÜFEN", type="primary", use_container_width=True):
-                    try:
-                        with st.spinner("🤖 KI prüft Katalog-Übereinstimmung..."):
-                            optimierte = [bild_optimieren(f.getvalue()) for f in bilder_dateien]
-                            vision = agent_1_vision(optimierte)
-                            masse = agent_2_geometer(vision)
-                            daten = agent_3_katalog_pruefung(
-                                vision.heizkoerper_gruppe, vision.typ_erkannt,
-                                masse["bauhoehe_mm"], masse["berechnete_laenge_mm"], masse["bautiefe_mm"],
-                                vision.front_beschaffenheit, vision.anzahl_lagen, vision.anzahl_konvektoren,
-                                vorlage.get("hkv_hersteller", "Qundis")
-                            )
-                            st.session_state["letzter_scan"] = {"vision": vision, "daten": daten}
-                            st.rerun()
+        st.session_state["aktiver_raum_datensatz"] = {
+            "sap_equipment_id": f"NEU-{basis_info.get('liegenschafts_nr', 'LG')}-{len(erledigte_df)+1}",
+            "liegenschafts_nr": basis_info.get("liegenschafts_nr", ""),
+            "objekt_nr": basis_info.get("objekt_nr", wahl_haus),
+            "strasse_hausnr": basis_info.get("strasse_hausnr", ""),
+            "plz_ort": basis_info.get("plz_ort", ""),
+            "nutzeinheit_whg": basis_info.get("nutzeinheit_whg", wahl_whg),
+            "etage_geschoss": basis_info.get("etage_geschoss", "EG"),
+            "raum_bezeichnung": "Wohnzimmer",
+            "lage_im_raum": "Fenster mitte",
+            "qm_raum": 18.0,
+            "hkv_hersteller": basis_info.get("hkv_hersteller", "Qundis"),
+            "quelle": "Neu vor Ort (+)"
+        }
+        st.session_state["checkliste_offen"] = True
+        if "letzter_scan" in st.session_state:
+            del st.session_state["letzter_scan"]
+        st.rerun()
+
+        }
+        st.session_state["checkliste_offen"] = True
+        if "letzter_scan" in st.session_state:
+            del st.session_state["letzter_scan"]
+        st.rerun()
+
                     except Exception as scan_fehler:
                         st.error(f"❌ Foto-Prüfung unterbrochen: {scan_fehler}")
 
@@ -439,16 +448,17 @@ with tab_buero:
         m1.metric("Heizkörper", f"{len(df)} Stk.")
         m2.metric("Gesamtleistung", f"{round(df['leistung_75_65_20'].sum() / 1000, 2)} kW")
         m3.metric("Erfasste Fläche", f"{round(df['qm_raum'].sum(), 1)} m²")
+        m4.metric("HKV gesamt", f"{int(df['anzahl_hkv'].sum())} Stk.")
+
+        st.markdown("### 📋 Einzelübersicht aller erfassten Heizkörper (1 Zeile pro Gerät)")
         anzeige_df = df.copy()
 
-        # 1. Zeitstempel aus beliebiger Zeitspalte ermitteln
         zeit_kandidaten = [c for c in anzeige_df.columns if any(k in c.lower() for k in ["created", "erstellt", "zeit", "time", "datum"])]
         if zeit_kandidaten:
             anzeige_df["Zeit"] = pd.to_datetime(anzeige_df[zeit_kandidaten[0]], errors="coerce").dt.strftime("%d.%m. %H:%M").fillna("-")
         else:
             anzeige_df["Zeit"] = "-"
 
-        # 2. Nutzeinheit kompakt formatieren (Whg. -> NE, links -> li, rechts -> re)
         def kuerze_ne(text):
             t = str(text)
             t = t.replace("Whg.", "NE").replace("Wohnung", "NE")
@@ -458,7 +468,6 @@ with tab_buero:
         if "nutzeinheit_whg" in anzeige_df.columns:
             anzeige_df["Nutzeinheit"] = anzeige_df["nutzeinheit_whg"].apply(kuerze_ne)
 
-        # 3. Raumbezeichnungen auf kurze Messdienst-Kürzel bringen
         raum_kuerzel = {
             "Wohnzimmer": "WZ",
             "Schlafzimmer": "SLZ",
@@ -517,6 +526,34 @@ with tab_buero:
                 "Status": st.column_config.TextColumn("Status", width=140),
             }
         )
+
+        csv = df.to_csv(index=False, sep=";").encode("utf-8-sig")
+        st.download_button(
+            "📥 SAP Business One Import-Datei (CSV) herunterladen",
+            data=csv,
+            file_name="sap_b1_freigegebene_heizkoerper.csv",
+            mime="text/csv",
+            type="primary",
+            use_container_width=True
+        )
+
+        pdf_bytes = erstelle_weg_protokoll_pdf(df)
+        st.download_button(
+            "📄 Montageprotokoll für Heizkostenverteiler (PDF) herunterladen",
+            data=pdf_bytes,
+            file_name="montageprotokoll_heizkostenverteiler.pdf",
+            mime="application/pdf",
+            use_container_width=True
+        )
+    else:
+        st.info("Noch keine Scans vorhanden.")
+
+with tab_sap:
+    st.subheader("🔗 SAP Business One Verortungs-Import")
+    sap_csv = st.file_uploader("SAP Equipment-Export (CSV) hochladen", type=["csv"])
+    if sap_csv:
+        st.session_state["sap_liste"] = lade_sap_demo_oder_csv(sap_csv)
+        st.success(f"✅ {len(st.session_state['sap_liste'])} Verortungen geladen!")
 
 
 
