@@ -441,7 +441,40 @@ with tab_buero:
         m3.metric("Erfasste Fläche", f"{round(df['qm_raum'].sum(), 1)} m²")
         m4.metric("HKV gesamt", f"{int(df['anzahl_hkv'].sum())} Stk.")
 
-        st.dataframe(df, use_container_width=True)
+                st.markdown("### 📋 Einzelübersicht aller erfassten Heizkörper (1 Zeile pro Gerät)")
+        anzeige_df = df.copy()
+        if "created_at" in anzeige_df.columns:
+            anzeige_df["Zeitstempel"] = pd.to_datetime(anzeige_df["created_at"]).dt.strftime("%d.%m.%Y %H:%M")
+        else:
+            anzeige_df["Zeitstempel"] = "-"
+
+        spalten_wunsch = [
+            "Zeitstempel", "erfassungs_herkunft", "liegenschafts_nr", "objekt_nr",
+            "nutzeinheit_whg", "raum_bezeichnung", "typ", "bauhoehe_mm", "baulaenge_mm",
+            "leistung_75_65_20", "qm_raum", "kq_wert", "kc_wert", "kt_wert", "k_ges_faktor",
+            "anzahl_hkv", "pruef_status"
+        ]
+        vorhandene_spalten = [s for s in spalten_wunsch if s in anzeige_df.columns]
+        kompakt_df = anzeige_df[vorhandene_spalten].rename(columns={
+            "erfassungs_herkunft": "Herkunft",
+            "liegenschafts_nr": "Liegenschaft",
+            "objekt_nr": "Haus",
+            "nutzeinheit_whg": "Wohnung",
+            "raum_bezeichnung": "Raum",
+            "typ": "Heizkörper-Typ",
+            "bauhoehe_mm": "Höhe (mm)",
+            "baulaenge_mm": "Länge (mm)",
+            "leistung_75_65_20": "Leistung (W)",
+            "qm_raum": "Fläche (m²)",
+            "kq_wert": "KQ-Wert",
+            "kc_wert": "KC-Wert",
+            "kt_wert": "KT-Wert",
+            "k_ges_faktor": "K-Gesamt",
+            "anzahl_hkv": "HKV-Anz.",
+            "pruef_status": "Status"
+        })
+        st.dataframe(kompakt_df, use_container_width=True, hide_index=True)
+
 
         csv = df.to_csv(index=False, sep=";").encode("utf-8-sig")
         st.download_button(
