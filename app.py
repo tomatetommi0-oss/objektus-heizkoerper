@@ -503,7 +503,7 @@ with tab_buero:
             }
         )
 
-              csv = df.to_csv(index=False, sep=";").encode("utf-8-sig")
+        csv = df.to_csv(index=False, sep=";").encode("utf-8-sig")
         st.download_button(
             "📥 SAP Business One Import-Datei (CSV) herunterladen",
             data=csv,
