@@ -376,7 +376,7 @@ def lade_cloud_daten() -> pd.DataFrame:
                         st.session_state["abgeschlossene_wohnungen"].discard(wahl_whg)
                     st.rerun()
                     with tab_buero:
-    st.subheader("💻 Büro-Zentrale: Prüffälle (< 90 %) & DIN-Bewertung")
+                        st.subheader("💻 Büro-Zentrale: Prüffälle (< 90 %) & DIN-Bewertung")
     if st.button("🔄 Daten vom Handy neu laden", use_container_width=True):
         st.rerun()
 
