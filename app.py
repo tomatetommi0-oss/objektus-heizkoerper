@@ -189,7 +189,6 @@ with tab_monteur:
                         st.error(f"❌ Foto-Prüfung unterbrochen: {scan_fehler}")
 
             del st.session_state["letzter_scan"]
-        st.rerun()
     if st.session_state["checkliste_offen"]:
         vorlage = st.session_state["aktiver_raum_datensatz"]
         st.divider()
