@@ -69,11 +69,10 @@ def lade_cloud_daten() -> pd.DataFrame:
     except Exception as e:
         st.error(f"Supabase-Fehler: {e}")
         return pd.DataFrame()
-
-with tab_monteur:
+        with tab_monteur:
     sap_eintraege = st.session_state["sap_liste"]
     erledigte_df = lade_cloud_daten()
-    cloud_ids = set(erledigte_df["sap_equipment_id"].dropna().tolist()) if not erledigte_df.empty else set()
+
     with st.container(border=True):
         st.markdown("### 1️⃣ Liegenschaft (SAP-Vorgabe)")
         liegenschaften = sorted(list(set(
@@ -90,7 +89,6 @@ with tab_monteur:
         if "aktives_haus" not in st.session_state or st.session_state["aktives_haus"] not in haeuser_liste:
             st.session_state["aktives_haus"] = haeuser_liste[0]
 
-        # Alle Häuser mit ihrer Hausnummer auf einen Blick anzeigen
         cols_h = st.columns(min(len(haeuser_liste), 3))
         for idx, h_name in enumerate(haeuser_liste):
             h_adresse = next((e["strasse_hausnr"] for e in lg_eintraege if e["objekt_nr"] == h_name), "")
@@ -108,52 +106,38 @@ with tab_monteur:
         abgeschlossene_whg = st.session_state.get("abgeschlossene_wohnungen", set())
         nicht_angetroffen_whg = st.session_state.get("nicht_angetroffen_wohnungen", set())
 
-        if haus_eintraege:
-            whg_liste = sorted(list(set(e["nutzeinheit_whg"] for e in haus_eintraege)))
-            if "aktive_whg" not in st.session_state or st.session_state["aktive_whg"] not in whg_liste + ["NEU"]:
-                st.session_state["aktive_whg"] = whg_liste[0]
+        whg_liste = sorted(list(set(e["nutzeinheit_whg"] for e in haus_eintraege)))
+        if "aktive_whg" not in st.session_state or st.session_state["aktive_whg"] not in whg_liste + ["NEU"]:
+            st.session_state["aktive_whg"] = whg_liste[0]
 
-            for w_name in whg_liste:
-                if w_name in abgeschlossene_whg:
-                    status_label = f"✅  {w_name} — Abgeschlossen"
-                elif w_name in nicht_angetroffen_whg:
-                    status_label = f"❌  {w_name} — Nicht angetroffen"
-                else:
-                    status_label = f"🟡  {w_name} — Offen"
+        for w_name in whg_liste:
+            if w_name in abgeschlossene_whg:
+                status_label = f"✅  {w_name} — Abgeschlossen"
+            elif w_name in nicht_angetroffen_whg:
+                status_label = f"❌  {w_name} — Nicht angetroffen"
+            else:
+                status_label = f"🟡  {w_name} — Offen"
 
-                ist_aktiv = st.session_state["aktive_whg"] == w_name
-                if st.button(status_label, key=f"w_btn_{w_name}", type="primary" if ist_aktiv else "secondary", use_container_width=True):
-                    st.session_state["aktive_whg"] = w_name
-                    st.session_state["checkliste_offen"] = False
-                    st.rerun()
-
-            if st.button("➕ Neue Wohnung in diesem Haus anlegen", key="w_btn_neu", use_container_width=True):
-                st.session_state["aktive_whg"] = "NEU"
+            ist_aktiv = st.session_state["aktive_whg"] == w_name
+            if st.button(status_label, key=f"w_btn_{w_name}", type="primary" if ist_aktiv else "secondary", use_container_width=True):
+                st.session_state["aktive_whg"] = w_name
+                st.session_state["checkliste_offen"] = False
                 st.rerun()
 
-            if st.session_state["aktive_whg"] == "NEU":
-                wahl_whg = st.text_input("Neue Wohnung / Nutzername", placeholder="z.B. Whg. 05 – Schmidt")
-                whg_geraete = []
-                basis_info = dict(haus_eintraege[0])
-                basis_info["nutzeinheit_whg"] = wahl_whg
-            else:
-                wahl_whg = st.session_state["aktive_whg"]
-                whg_geraete = [e for e in haus_eintraege if e["nutzeinheit_whg"] == wahl_whg]
-                basis_info = whg_geraete[0]
-        else:
-            wahl_whg = st.text_input("Wohnung / Nutzername", placeholder="z.B. Whg. 01 – Müller")
-            whg_geraete = []
-            basis_info = {
-                "liegenschafts_nr": lg_nr_neu if wahl_lg == "➕ Neue Liegenschaft anlegen" else lg_nr_aktiv,
-                "objekt_nr": wahl_haus,
-                "strasse_hausnr": strasse_neu if wahl_lg == "➕ Neue Liegenschaft anlegen" else lg_eintraege[0]["strasse_hausnr"],
-                "plz_ort": plz_neu if wahl_lg == "➕ Neue Liegenschaft anlegen" else lg_eintraege[0]["plz_ort"],
-                "nutzeinheit_whg": wahl_whg,
-                "etage_geschoss": "EG",
-                "hkv_hersteller": "Qundis"
-            }
+        if st.button("➕ Neue Wohnung in diesem Haus anlegen", key="w_btn_neu", use_container_width=True):
+            st.session_state["aktive_whg"] = "NEU"
+            st.rerun()
 
-    st.markdown(f"### 4️⃣ Heizkörper-Checkliste für: {wahl_whg}")
+        if st.session_state["aktive_whg"] == "NEU":
+            wahl_whg = st.text_input("Neue Wohnung / Nutzername", placeholder="z.B. Whg. 09 – Schmidt")
+            whg_geraete = []
+            basis_info = dict(haus_eintraege[0])
+            basis_info["nutzeinheit_whg"] = wahl_whg
+        else:
+            wahl_whg = st.session_state["aktive_whg"]
+            whg_geraete = [e for e in haus_eintraege if e["nutzeinheit_whg"] == wahl_whg]
+            basis_info = whg_geraete[0]
+                st.markdown(f"### 4️⃣ Heizkörper-Checkliste für: {wahl_whg}")
     cloud_ids = set(erledigte_df["sap_equipment_id"].dropna().tolist()) if not erledigte_df.empty else set()
     erledigte_ids = cloud_ids.union(st.session_state.get("erledigte_session", set()))
 
@@ -188,15 +172,6 @@ with tab_monteur:
             del st.session_state["letzter_scan"]
         st.rerun()
 
-        st.session_state["checkliste_offen"] = True
-        if "letzter_scan" in st.session_state:
-            del st.session_state["letzter_scan"]
-        st.rerun()
-
-        except Exception as scan_fehler:
-                            st.error(f"❌ Foto-Prüfung unterbrochen: {scan_fehler}")
-
-            del st.session_state["letzter_scan"]
     if st.session_state["checkliste_offen"]:
         vorlage = st.session_state["aktiver_raum_datensatz"]
         st.divider()
@@ -223,6 +198,8 @@ with tab_monteur:
                             )
                             st.session_state["letzter_scan"] = {"vision": vision, "daten": daten}
                             st.rerun()
+                    except Exception as scan_fehler:
+                        st.error(f"❌ Foto-Prüfung unterbrochen: {scan_fehler}")
 
             match_wert = 0.0
             daten = None
@@ -275,8 +252,7 @@ with tab_monteur:
                 vt_konv = v3.number_input("Konvektorbleche", min_value=0, max_value=3, value=int(vision.anzahl_konvektoren) if vision else 2)
 
             notiz = st.text_input("Notiz für das Büro (optional)")
-
-            if daten:
+                        if daten:
                 if st.button("💾 AN BÜRO ÜBERMITTELN & SPEICHERN", type="primary", use_container_width=True):
                     final_daten = agent_3_katalog_pruefung(vt_gruppe, daten["typ"], vt_h, vt_l, vt_t, vt_prof, vt_lagen, vt_konv, hkv_wahl)
                     final_match = final_daten.get("match_prozent", match_wert)
@@ -399,7 +375,7 @@ with tab_monteur:
                     if "abgeschlossene_wohnungen" in st.session_state:
                         st.session_state["abgeschlossene_wohnungen"].discard(wahl_whg)
                     st.rerun()
-with tab_buero:
+                    with tab_buero:
     st.subheader("💻 Büro-Zentrale: Prüffälle (< 90 %) & DIN-Bewertung")
     if st.button("🔄 Daten vom Handy neu laden", use_container_width=True):
         st.rerun()
@@ -554,10 +530,6 @@ with tab_sap:
     if sap_csv:
         st.session_state["sap_liste"] = lade_sap_demo_oder_csv(sap_csv)
         st.success(f"✅ {len(st.session_state['sap_liste'])} Verortungen geladen!")
-
-
-
-
 
 
 
