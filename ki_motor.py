@@ -42,7 +42,9 @@ def agent_1_vision(bilder_bytes: list[bytes]) -> VisionErgebnis:
     for b in bilder_bytes:
         inhalte.append(types.Part.from_bytes(data=b, mime_type="image/jpeg"))
 
-    for modell_name in ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-3.5-flash-lite"]:
+        import time
+    letzter_fehler = None
+    for modell_name in ["gemini-2.5-flash", "gemini-2.5-flash", "gemini-2.5-pro"]:
         try:
             response = client.models.generate_content(
                 model=modell_name,
@@ -56,8 +58,10 @@ def agent_1_vision(bilder_bytes: list[bytes]) -> VisionErgebnis:
             return response.parsed
         except Exception as e:
             letzter_fehler = e
+            time.sleep(2)
             continue
     raise RuntimeError(f"KI-Analyse fehlgeschlagen: {letzter_fehler}")
+
 
 def agent_2_geometer(vision: VisionErgebnis) -> dict:
     if "Gliederradiator" in vision.heizkoerper_gruppe:
