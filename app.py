@@ -193,8 +193,8 @@ with tab_monteur:
             del st.session_state["letzter_scan"]
         st.rerun()
 
-    except Exception as scan_fehler:
-                        st.error(f"❌ Foto-Prüfung unterbrochen: {scan_fehler}")
+        except Exception as scan_fehler:
+                            st.error(f"❌ Foto-Prüfung unterbrochen: {scan_fehler}")
 
             del st.session_state["letzter_scan"]
     if st.session_state["checkliste_offen"]:
