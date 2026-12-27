@@ -440,7 +440,7 @@ with tab_buero:
         m2.metric("Gesamtleistung", f"{round(df['leistung_75_65_20'].sum() / 1000, 2)} kW")
         m3.metric("Erfasste Fläche", f"{round(df['qm_raum'].sum(), 1)} m²")
         st.markdown("### 📋 Einzelübersicht aller erfassten Heizkörper (1 Zeile pro Gerät)")
-                anzeige_df = df.copy()
+        anzeige_df = df.copy()
         zeit_spalte = "erstellt_am" if "erstellt_am" in anzeige_df.columns else ("created_at" if "created_at" in anzeige_df.columns else None)
         if zeit_spalte:
             anzeige_df["Zeitstempel"] = pd.to_datetime(anzeige_df[zeit_spalte], errors="coerce").dt.strftime("%d.%m.%Y %H:%M").fillna("-")
