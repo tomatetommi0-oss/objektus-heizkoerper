@@ -305,6 +305,10 @@ with tab_monteur:
 
                     if "letzter_scan" in st.session_state:
                         del st.session_state["letzter_scan"]
+                                st.query_params.clear()
+                  st.session_state["checkliste_offen"] = False
+                  st.rerun()
+
                     st.session_state["checkliste_offen"] = False
                     st.rerun()
 
