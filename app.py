@@ -174,8 +174,8 @@ with tab_monteur:
             del st.session_state["letzter_scan"]
         st.rerun()
         if not st.session_state["checkliste_offen"] and "offen" in st.query_params:
-        gesuchte_id = st.query_params["offen"]
-        treffer = [e for e in sap_eintraege if e["sap_equipment_id"] == gesuchte_id]
+            gesuchte_id = st.query_params["offen"]
+            treffer = [e for e in sap_eintraege if e["sap_equipment_id"] == gesuchte_id]
         if treffer:
             st.session_state["aktiver_raum_datensatz"] = dict(treffer[0])
             st.session_state["checkliste_offen"] = True
