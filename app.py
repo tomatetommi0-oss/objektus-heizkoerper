@@ -69,9 +69,9 @@ def lade_cloud_daten() -> pd.DataFrame:
     except Exception as e:
         st.error(f"Supabase-Fehler: {e}")
         return pd.DataFrame()
-        with tab_monteur:
-            sap_eintraege = st.session_state["sap_liste"]
-            erledigte_df = lade_cloud_daten()
+with tab_monteur:
+    sap_eintraege = st.session_state["sap_liste"]
+    erledigte_df = lade_cloud_daten()
 
     with st.container(border=True):
         st.markdown("### 1️⃣ Liegenschaft (SAP-Vorgabe)")
@@ -375,8 +375,8 @@ def lade_cloud_daten() -> pd.DataFrame:
                     if "abgeschlossene_wohnungen" in st.session_state:
                         st.session_state["abgeschlossene_wohnungen"].discard(wahl_whg)
                     st.rerun()
-                    with tab_buero:
-                        st.subheader("💻 Büro-Zentrale: Prüffälle (< 90 %) & DIN-Bewertung")
+with tab_buero:
+    st.subheader("💻 Büro-Zentrale: Prüffälle (< 90 %) & DIN-Bewertung")
     if st.button("🔄 Daten vom Handy neu laden", use_container_width=True):
         st.rerun()
 
@@ -503,7 +503,7 @@ def lade_cloud_daten() -> pd.DataFrame:
             }
         )
 
-        csv = df.to_csv(index=False, sep=";").encode("utf-8-sig")
+              csv = df.to_csv(index=False, sep=";").encode("utf-8-sig")
         st.download_button(
             "📥 SAP Business One Import-Datei (CSV) herunterladen",
             data=csv,
@@ -530,6 +530,7 @@ with tab_sap:
     if sap_csv:
         st.session_state["sap_liste"] = lade_sap_demo_oder_csv(sap_csv)
         st.success(f"✅ {len(st.session_state['sap_liste'])} Verortungen geladen!")
+
 
 
 
