@@ -70,8 +70,8 @@ def lade_cloud_daten() -> pd.DataFrame:
         st.error(f"Supabase-Fehler: {e}")
         return pd.DataFrame()
         with tab_monteur:
-    sap_eintraege = st.session_state["sap_liste"]
-    erledigte_df = lade_cloud_daten()
+        sap_eintraege = st.session_state["sap_liste"]
+        erledigte_df = lade_cloud_daten()
 
     with st.container(border=True):
         st.markdown("### 1️⃣ Liegenschaft (SAP-Vorgabe)")
@@ -138,8 +138,8 @@ def lade_cloud_daten() -> pd.DataFrame:
             whg_geraete = [e for e in haus_eintraege if e["nutzeinheit_whg"] == wahl_whg]
             basis_info = whg_geraete[0]
                 st.markdown(f"### 4️⃣ Heizkörper-Checkliste für: {wahl_whg}")
-    cloud_ids = set(erledigte_df["sap_equipment_id"].dropna().tolist()) if not erledigte_df.empty else set()
-    erledigte_ids = cloud_ids.union(st.session_state.get("erledigte_session", set()))
+            cloud_ids = set(erledigte_df["sap_equipment_id"].dropna().tolist()) if not erledigte_df.empty else set()
+            erledigte_ids = cloud_ids.union(st.session_state.get("erledigte_session", set()))
 
     for g in whg_geraete:
         ist_erledigt = g["sap_equipment_id"] in erledigte_ids
@@ -251,7 +251,7 @@ def lade_cloud_daten() -> pd.DataFrame:
                 vt_lagen = v2.number_input("Lagen / Platten / Säulen", min_value=1, max_value=6, value=int(vision.anzahl_lagen) if vision else 2)
                 vt_konv = v3.number_input("Konvektorbleche", min_value=0, max_value=3, value=int(vision.anzahl_konvektoren) if vision else 2)
 
-            notiz = st.text_input("Notiz für das Büro (optional)")
+                notiz = st.text_input("Notiz für das Büro (optional)")
                         if daten:
                 if st.button("💾 AN BÜRO ÜBERMITTELN & SPEICHERN", type="primary", use_container_width=True):
                     final_daten = agent_3_katalog_pruefung(vt_gruppe, daten["typ"], vt_h, vt_l, vt_t, vt_prof, vt_lagen, vt_konv, hkv_wahl)
