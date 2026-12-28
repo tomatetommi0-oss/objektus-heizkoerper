@@ -97,7 +97,7 @@ def zeige_geraete_badge(sparte: str, sap_eq_nr: str, raum: str):
         </div>
     </div>
     """, unsafe_allow_html=True)
-    def foto_auf_max_kb(bild_bytes: bytes, max_kb: int = 280) -> bytes:
+def foto_auf_max_kb(bild_bytes: bytes, max_kb: int = 280) -> bytes:
     with Image.open(io.BytesIO(bild_bytes)) as img:
         if img.mode in ("RGBA", "P"):
             img = img.convert("RGB")
@@ -113,6 +113,7 @@ def zeige_geraete_badge(sparte: str, sap_eq_nr: str, raum: str):
             if len(daten) <= max_kb * 1024:
                 return daten
         return daten
+
 
 class DirekterSupabaseClient:
     def __init__(self, url: str, key: str):
