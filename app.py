@@ -203,9 +203,11 @@ def erstelle_montage_pdf(df_protokoll: pd.DataFrame, titel_info: str) -> bytes:
         pdf.ln()
     return bytes(pdf.output())
 st.markdown("""
-<div class="objektus-banner">
-    <div style="font-size:1.35rem; font-weight:700;">🏢 OBJEKTUS | SAP Business One Außendienst-Portal</div>
-    <div style="font-size:0.88rem; opacity:0.9;">Heizkostenverteiler · Wasserzähler · Wärmezähler · Rauchwarnmelder (Rechtssichere Verortung)</div>
+<div class="objektus-banner" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;">
+    <div style="display:flex; align-items:center; gap:14px;">
+        <div style="font-size:1.85rem; font-weight:800; letter-spacing:-0.6px; line-height:1.05; text-transform:lowercase;">objektus</div>
+    </div>
+    <div style="font-size:0.85rem; opacity:0.92;">sap business one außendienst · heizkostenverteiler · wasserzähler · wärmezähler · rauchwarnmelder</div>
 </div>
 """, unsafe_allow_html=True)
 
