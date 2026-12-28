@@ -15,7 +15,7 @@ from ki_motor import (
 )
 
 st.set_page_config(
-    page_title="Objektus | SAP Serviceabruf & Gerätemontage",
+    page_title="objektus | sap serviceabruf & gerätemontage",
     page_icon="🏢",
     layout="wide",
     initial_sidebar_state="collapsed"
@@ -52,31 +52,10 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 GERAETE_SVGS = {
-    "Heizkostenverteiler": '''<svg width="34" height="34" viewBox="0 0 36 36" fill="none" xmlns="http://w3.org">
-        <rect x="9" y="3" width="18" height="30" rx="3" fill="#E2E8F0" stroke="#183868" stroke-width="2"/>
-        <rect x="12" y="7" width="12" height="7" rx="1" fill="#183868"/>
-        <text x="14" y="12.5" fill="#FFFFFF" font-size="5" font-family="monospace">HKV</text>
-        <circle cx="18" cy="21" r="2.2" fill="#183868"/>
-        <line x1="13" y1="27" x2="23" y2="27" stroke="#64748B" stroke-width="1.5"/>
-    </svg>''',
-    "Wasserzähler": '''<svg width="34" height="34" viewBox="0 0 36 36" fill="none" xmlns="http://w3.org">
-        <rect x="2" y="15" width="32" height="6" rx="1" fill="#94A3B8"/>
-        <circle cx="18" cy="18" r="11" fill="#E0F2FE" stroke="#0284C7" stroke-width="2.2"/>
-        <rect x="12" y="13" width="12" height="5" rx="1" fill="#FFFFFF" stroke="#0284C7" stroke-width="1"/>
-        <circle cx="18" cy="22" r="2" fill="#0284C7"/>
-    </svg>''',
-    "Wärmezähler": '''<svg width="34" height="34" viewBox="0 0 36 36" fill="none" xmlns="http://w3.org">
-        <rect x="6" y="4" width="24" height="18" rx="3" fill="#FEF3C7" stroke="#D97706" stroke-width="2"/>
-        <rect x="10" y="8" width="16" height="6" rx="1" fill="#D97706"/>
-        <text x="12" y="13" fill="#FFFFFF" font-size="5" font-family="monospace">WMZ</text>
-        <path d="M12 22V31M24 22V31" stroke="#DC2626" stroke-width="2" stroke-linecap="round"/>
-        <circle cx="12" cy="31" r="2" fill="#DC2626"/><circle cx="24" cy="31" r="2" fill="#2563EB"/>
-    </svg>''',
-    "Rauchwarnmelder": '''<svg width="34" height="34" viewBox="0 0 36 36" fill="none" xmlns="http://w3.org">
-        <circle cx="18" cy="18" r="14" fill="#F8FAFC" stroke="#334155" stroke-width="2"/>
-        <circle cx="18" cy="18" r="9" fill="none" stroke="#94A3B8" stroke-width="1.5" stroke-dasharray="3 2"/>
-        <circle cx="18" cy="18" r="2.5" fill="#DC2626"/>
-    </svg>'''
+    "Heizkostenverteiler": '<svg width="34" height="34" viewBox="0 0 36 36" fill="none"><rect x="9" y="3" width="18" height="30" rx="3" fill="#E2E8F0" stroke="#183868" stroke-width="2"/><rect x="12" y="7" width="12" height="7" rx="1" fill="#183868"/><text x="14" y="12.5" fill="#FFFFFF" font-size="5" font-family="monospace">HKV</text><circle cx="18" cy="21" r="2.2" fill="#183868"/><line x1="13" y1="27" x2="23" y2="27" stroke="#64748B" stroke-width="1.5"/></svg>',
+    "Wasserzähler": '<svg width="34" height="34" viewBox="0 0 36 36" fill="none"><rect x="2" y="15" width="32" height="6" rx="1" fill="#94A3B8"/><circle cx="18" cy="18" r="11" fill="#E0F2FE" stroke="#0284C7" stroke-width="2.2"/><rect x="12" y="13" width="12" height="5" rx="1" fill="#FFFFFF" stroke="#0284C7" stroke-width="1"/><circle cx="18" cy="22" r="2" fill="#0284C7"/></svg>',
+    "Wärmezähler": '<svg width="34" height="34" viewBox="0 0 36 36" fill="none"><rect x="6" y="4" width="24" height="18" rx="3" fill="#FEF3C7" stroke="#D97706" stroke-width="2"/><rect x="10" y="8" width="16" height="6" rx="1" fill="#D97706"/><text x="12" y="13" fill="#FFFFFF" font-size="5" font-family="monospace">WMZ</text><path d="M12 22V31M24 22V31" stroke="#DC2626" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="31" r="2" fill="#DC2626"/><circle cx="24" cy="31" r="2" fill="#2563EB"/></svg>',
+    "Rauchwarnmelder": '<svg width="34" height="34" viewBox="0 0 36 36" fill="none"><circle cx="18" cy="18" r="14" fill="#F8FAFC" stroke="#334155" stroke-width="2"/><circle cx="18" cy="18" r="9" fill="none" stroke="#94A3B8" stroke-width="1.5" stroke-dasharray="3 2"/><circle cx="18" cy="18" r="2.5" fill="#DC2626"/></svg>'
 }
 
 SPARTE_KURZ = {
@@ -88,15 +67,13 @@ SPARTE_KURZ = {
 
 def zeige_geraete_badge(sparte: str, sap_eq_nr: str, raum: str):
     svg = GERAETE_SVGS.get(sparte, GERAETE_SVGS["Heizkostenverteiler"])
-    st.markdown(f"""
-    <div class="geraet-badge">
-        {svg}
-        <div>
-            <div style="font-size:0.98rem;">{sparte} <span style="color:#475569; font-weight:500;">({sap_eq_nr})</span></div>
-            <div style="font-size:0.8rem; color:#475569; font-weight:400;">Einbauort: {raum}</div>
-        </div>
-    </div>
-    """, unsafe_allow_html=True)
+    st.markdown(
+        f'<div class="geraet-badge">{svg}<div>'
+        f'<div style="font-size:0.98rem;">{sparte} <span style="color:#475569; font-weight:500;">({sap_eq_nr})</span></div>'
+        f'<div style="font-size:0.8rem; color:#475569; font-weight:400;">Einbauort: {raum}</div>'
+        f'</div></div>',
+        unsafe_allow_html=True
+    )
 def foto_auf_max_kb(bild_bytes: bytes, max_kb: int = 280) -> bytes:
     with Image.open(io.BytesIO(bild_bytes)) as img:
         if img.mode in ("RGBA", "P"):
@@ -113,7 +90,6 @@ def foto_auf_max_kb(bild_bytes: bytes, max_kb: int = 280) -> bytes:
             if len(daten) <= max_kb * 1024:
                 return daten
         return daten
-
 
 class DirekterSupabaseClient:
     def __init__(self, url: str, key: str):
@@ -226,7 +202,7 @@ def erstelle_montage_pdf(df_protokoll: pd.DataFrame, titel_info: str) -> bytes:
             pdf.cell(breite, 7, val, border=1)
         pdf.ln()
     return bytes(pdf.output())
-    st.markdown("""
+st.markdown("""
 <div class="objektus-banner">
     <div style="font-size:1.35rem; font-weight:700;">🏢 OBJEKTUS | SAP Business One Außendienst-Portal</div>
     <div style="font-size:0.88rem; opacity:0.9;">Heizkostenverteiler · Wasserzähler · Wärmezähler · Rauchwarnmelder (Rechtssichere Verortung)</div>
@@ -253,9 +229,7 @@ with tab_monteur:
         st.info("Noch keine SAP-Serviceabrufe eingespielt. Bitte in der Büro-Zentrale einen SAP-Serviceabruf importieren.")
     else:
         df_plan = df_alle[~df_alle["erfassungs_herkunft"].astype(str).str.contains("KATALOG-STAMMDATEN", na=False)].copy()
-        df_plan["sap_call_label"] = df_plan.apply(
-            lambda r: f"{r['sap_serviceabruf_id'] or 'SAP-CALL'} | {r['liegenschaft'] or 'Liegenschaft'}", axis=1
-        )
+        df_plan["sap_call_label"] = df_plan.apply(lambda r: f"{r['sap_serviceabruf_id'] or 'SAP-CALL'} | {r['liegenschaft'] or 'Liegenschaft'}", axis=1)
         service_abrufe = sorted(df_plan["sap_call_label"].unique().tolist())
 
         st.markdown("### 1️⃣ SAP-Serviceabruf & Tages-Liegenschaft")
@@ -265,12 +239,7 @@ with tab_monteur:
         c_cols = st.columns(min(len(service_abrufe), 2))
         for i_c, call_lbl in enumerate(service_abrufe):
             aktiv_c = (st.session_state["akt_call"] == call_lbl)
-            if c_cols[i_c % 2].button(
-                f"{'📋 ' if aktiv_c else '📁 '}{call_lbl}",
-                key=f"call_btn_{i_c}",
-                type="primary" if aktiv_c else "secondary",
-                use_container_width=True
-            ):
+            if c_cols[i_c % 2].button(f"{'📋 ' if aktiv_c else '📁 '}{call_lbl}", key=f"call_btn_{i_c}", type="primary" if aktiv_c else "secondary", use_container_width=True):
                 st.session_state["akt_call"] = call_lbl
                 st.session_state.pop("akt_haus", None)
                 st.session_state.pop("akt_ne", None)
@@ -288,12 +257,7 @@ with tab_monteur:
         h_cols = st.columns(max(len(haeuser), 1))
         for i_h, haus in enumerate(haeuser):
             aktiv_h = (st.session_state["akt_haus"] == haus)
-            if h_cols[i_h].button(
-                f"{'✅ ' if aktiv_h else '🏘️ '}{haus}",
-                key=f"haus_btn_{i_h}",
-                type="primary" if aktiv_h else "secondary",
-                use_container_width=True
-            ):
+            if h_cols[i_h].button(f"{'✅ ' if aktiv_h else '🏘️ '}{haus}", key=f"haus_btn_{i_h}", type="primary" if aktiv_h else "secondary", use_container_width=True):
                 st.session_state["akt_haus"] = haus
                 st.session_state.pop("akt_ne", None)
                 st.rerun()
@@ -320,19 +284,14 @@ with tab_monteur:
                 ampel = "🟠" if ist_ft else ("🟢" if erl_eq == ges_eq else ("🟡" if erl_eq > 0 else "🔴"))
                 aktiv_ne = (st.session_state["akt_ne"] == ne)
                 lbl_ne = f"{ampel} {ne}" + (f" · {geschoss}" if geschoss else "") + f" ({erl_eq}/{ges_eq} Geräte)"
-                if ne_cols[i_n % 2].button(
-                    lbl_ne,
-                    key=f"ne_btn_{i_n}",
-                    type="primary" if aktiv_ne else "secondary",
-                    use_container_width=True
-                ):
+                if ne_cols[i_n % 2].button(lbl_ne, key=f"ne_btn_{i_n}", type="primary" if aktiv_ne else "secondary", use_container_width=True):
                     st.session_state["akt_ne"] = ne
                     st.rerun()
 
             sel_ne = st.session_state["akt_ne"]
             df_ne = df_h[df_h["nutzungseinheit"] == sel_ne]
             sel_geschoss = str(df_ne["geschoss_lage"].iloc[0] or "-")
-                        st.markdown("---")
+            st.markdown("---")
             st.markdown(f"### 🏠 Nutzereinheit: **{sel_ne}** | Geschoss/Lage: **{sel_geschoss}**")
 
             if st.button("🚪 Fehltermin dokumentieren (Niemand angetroffen)", key=f"ft_btn_{sel_ne}", use_container_width=True):
@@ -378,11 +337,7 @@ with tab_monteur:
                     st.query_params["offen"] = str(eq_id)
                     zeige_geraete_badge(sparte, sap_eq_nr, f"{raum} ({ort})")
 
-                    st.markdown(f"""
-                    <div class="recht-box">
-                        <b>📍 Verortung:</b> Liegenschaft: <b>{akt_lieg_name}</b> ➔ Haus: <b>{sel_haus}</b> ➔ NE: <b>{sel_ne}</b> ({sel_geschoss}) ➔ Raum: <b>{raum}</b> ({ort})
-                    </div>
-                    """, unsafe_allow_html=True)
+                    st.markdown(f'<div class="recht-box"><b>📍 Verortung:</b> Liegenschaft: <b>{akt_lieg_name}</b> ➔ Haus: <b>{sel_haus}</b> ➔ NE: <b>{sel_ne}</b> ({sel_geschoss}) ➔ Raum: <b>{raum}</b> ({ort})</div>', unsafe_allow_html=True)
 
                     v_c1, v_c2 = st.columns(2)
                     raum_neu = v_c1.text_input("Raumbezeichnung (Verortung)", value=raum, key=f"rm_{eq_id}")
@@ -430,7 +385,7 @@ with tab_monteur:
                         if scan_data:
                             kat = scan_data["kat"]
                             st.info(f"DIN EN 834: Pflicht-HKV: **{kat['anzahl_hkv_pflicht']}** | KQ: **{format_de_zahl(kat['kq_wert'], 4)}** | KC: **{format_de_zahl(kat['kc_wert_richtwert'], 3)}** | Höhe: **{kat['montage_hoehe_vorgabe']}**")
-                                                st.markdown(f"**Neues Gerät einscannen ({sparte} – SAP-Vorgabe & Pflicht-Scan):**")
+                    st.markdown(f"**Neues Gerät einscannen ({sparte} – SAP-Vorgabe & Pflicht-Scan):**")
                     sap_hersteller = str(vorlage.get("hkv_hersteller") or "Engelmann")
                     st.text_input(f"{sparte}-Hersteller (Vorgabe aus SAP Business One)", value=sap_hersteller, disabled=True, key=f"sap_hst_{eq_id}")
 
@@ -450,13 +405,7 @@ with tab_monteur:
                                 st.success(f"Gescannt: **{g_res.hersteller} {g_res.modell_bezeichnung}** | SN: **{g_res.seriennummer}** | Norm/Eichjahr: **{g_res.eichjahr_oder_norm}**")
 
                     gescannte_sn = st.session_state.get(f"ger_sn_{eq_id}", str(vorlage.get("hkv_seriennummer") or ""))
-                    st.text_input(
-                        f"{sparte}-Seriennummer (Pflichtfeld – nur per Kamera-Scan befüllbar)",
-                        value=gescannte_sn,
-                        placeholder="Bitte oben Gerät fotografieren & scannen",
-                        disabled=True,
-                        key=f"sn_locked_{eq_id}"
-                    )
+                    st.text_input(f"{sparte}-Seriennummer (Pflichtfeld – nur per Kamera-Scan befüllbar)", value=gescannte_sn, placeholder="Bitte oben Gerät fotografieren & scannen", disabled=True, key=f"sn_locked_{eq_id}")
 
                     st_alt_val = str(vorlage.get("zaehlerstand_alt") or "")
                     st_neu_val = st.session_state.get(f"ger_st_neu_{eq_id}", str(vorlage.get("zaehlerstand_neu") or "0,000"))
@@ -475,12 +424,7 @@ with tab_monteur:
                     tausch_akt = st.session_state.get(f"tausch_{eq_id}", "Direkt tauschbar")
                     st.caption(f"Aktuelle Bewertung: **{tausch_akt}**")
 
-                    behinderung = st.selectbox(
-                        "Baubehinderungsanzeige",
-                        ["✅ Nein – Alles in Ordnung", "⚠️ Ja – Baubehinderungsanzeige (Hindernis / nicht zugänglich)"],
-                        index=1 if "Verbaut" in tausch_akt else 0,
-                        key=f"beh_{eq_id}"
-                    )
+                    behinderung = st.selectbox("Baubehinderungsanzeige", ["✅ Nein – Alles in Ordnung", "⚠️ Ja – Baubehinderungsanzeige (Hindernis / nicht zugänglich)"], index=1 if "Verbaut" in tausch_akt else 0, key=f"beh_{eq_id}")
                     notiz_akt = st.text_input("Baustellen-Notiz", value=str(vorlage.get("notiz") or ""), placeholder="Optional: kurze Notiz...", key=f"notiz_{eq_id}")
                     norm_text = "DIN EN 834" if sparte == "Heizkostenverteiler" else ("DIN 14676" if sparte == "Rauchwarnmelder" else "MessEG / MessEV")
                     din_bestaetigt = st.checkbox(f"Ich bestätige die fachgerechte Montage, Verortung & Prüfung nach {norm_text}", value=True, key=f"din_{eq_id}")
@@ -534,7 +478,7 @@ with tab_monteur:
                             st.cache_data.clear()
                             st.success(f"{sparte} in '{raum_neu}' ({qm_neu} m²) um {zeit_jetzt} verortet & gespeichert!")
                             st.rerun()
-                            with tab_buero:
+with tab_buero:
     st.subheader("🖥️ Büro-Zentrale: SAP Business One Serviceabruf-Schnittstelle & Qualitätskontrolle")
 
     with st.expander("📥 SAP Business One Serviceabruf importieren (CSV-Schnittstelle)"):
@@ -566,7 +510,6 @@ with tab_monteur:
             st.cache_data.clear()
             st.success(f"{neu_cnt} SAP-Equipments erfolgreich eingespielt!")
             st.rerun()
-
     if df_alle.empty:
         st.info("Noch keine Datensätze vorhanden.")
     else:
@@ -593,24 +536,7 @@ with tab_monteur:
         st.markdown("---")
         ex1, ex2 = st.columns(2)
         sap_sync_bytes = df_buero.to_csv(sep=";", index=False, encoding="utf-8-sig").encode("utf-8-sig")
-        ex1.download_button(
-            "🔄 SAP Business One Rück-Synchronisation (CSV für Equipment-Stamm)",
-            data=sap_sync_bytes,
-            file_name=f"SAP_B1_Rueckmeldung_{datetime.now().strftime('%Y%m%d_%H%M')}.csv",
-            mime="text/csv",
-            use_container_width=True
-        )
+        ex1.download_button("🔄 SAP Business One Rück-Synchronisation (CSV für Equipment-Stamm)", data=sap_sync_bytes, file_name=f"SAP_B1_Rueckmeldung_{datetime.now().strftime('%Y%m%d_%H%M')}.csv", mime="text/csv", use_container_width=True)
         lieg_name = str(df_buero["liegenschaft"].iloc[0]) if not df_buero.empty else "Gesamtbestand"
         pdf_bytes = erstelle_montage_pdf(df_buero, lieg_name)
-        ex2.download_button(
-            "📄 Revisionssicheres Verortungs- & Montageprotokoll (PDF)",
-            data=pdf_bytes,
-            file_name=f"Objektus_Verortungsprotokoll_{datetime.now().strftime('%Y%m%d_%H%M')}.pdf",
-            mime="application/pdf",
-            use_container_width=True
-        )
-
-
-
-
-
+        ex2.download_button("📄 Revisionssicheres Verortungs- & Montageprotokoll (PDF)", data=pdf_bytes, file_name=f"Objektus_Verortungsprotokoll_{datetime.now().strftime('%Y%m%d_%H%M')}.pdf", mime="application/pdf", use_container_width=True)
