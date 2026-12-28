@@ -1,5 +1,3 @@
-from cloud_sync import lade_env
-lade_env()
 import io
 import os
 import sqlite3
