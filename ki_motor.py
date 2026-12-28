@@ -1,3 +1,4 @@
+DB_DATEI = "heizkoerper.db"
 import io
 import os
 import sqlite3
@@ -211,8 +212,6 @@ def agent_klingelschild_pruefung(bild_bytes: bytes) -> KlingelschildErgebnis:
             continue
     return KlingelschildErgebnis(ist_klingelschild=True, erkannter_name="Manuelle Prüfung", begruendung="KI-Dienst kurzzeitig nicht erreichbar")
 
-import sqlite3
-DB_DATEI = "heizkoerper.db"
 
 def init_db():
     conn = sqlite3.connect(DB_DATEI)
