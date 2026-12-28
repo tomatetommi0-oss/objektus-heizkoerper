@@ -1,3 +1,108 @@
+import os
+from datetime import datetime
+import pandas as pd
+import streamlit as st
+from fpdf import FPDF
+from supabase import create_client, Client
+
+from ki_motor import (
+    bild_optimieren, agent_1_vision, agent_2_geometer,
+    agent_3_katalog_pruefung, agent_klingelschild_pruefung,
+    agent_hkv_geraet_scan, init_db
+)
+
+st.set_page_config(
+    page_title="Objektus | Heizkörper- & HKV-Erfassung",
+    page_icon="🏢",
+    layout="wide",
+    initial_sidebar_state="collapsed"
+)
+
+init_db()
+
+st.markdown("""
+<style>
+    .stApp { background-color: #F4F7FB; }
+    h1, h2, h3 { color: #183868 !important; font-family: 'Segoe UI', sans-serif; }
+    .stButton > button { border-radius: 8px; font-weight: 600; min-height: 44px; }
+    .stButton > button[kind="primary"] { background-color: #183868; border-color: #183868; color: #FFFFFF; }
+    .objektus-banner {
+        background: linear-gradient(90deg, #183868 0%, #244E8E 100%);
+        color: white; padding: 14px 20px; border-radius: 10px; margin-bottom: 16px;
+        box-shadow: 0 2px 6px rgba(24,56,104,0.18);
+    }
+    .recht-box {
+        background-color: #EAF1FA; border-left: 4px solid #183868;
+        padding: 10px 14px; border-radius: 6px; font-size: 0.9rem; margin: 8px 0;
+    }
+</style>
+""", unsafe_allow_html=True)
+
+@st.cache_resource
+def get_supabase() -> Client:
+    return create_client(st.secrets["SUPABASE_URL"], st.secrets["SUPABASE_KEY"])
+
+supabase = get_supabase()
+
+def format_de_zahl(val, nachkomma: int = 3) -> str:
+    try:
+        return f"{float(val):.{nachkomma}f}".replace(".", ",")
+    except Exception:
+        return "-"
+
+def erstelle_montage_pdf(df_protokoll: pd.DataFrame, liegenschaft: str) -> bytes:
+    pdf = FPDF(orientation="L", unit="mm", format="A4")
+    pdf.add_page()
+    pdf.set_fill_color(24, 56, 104)
+    pdf.rect(0, 0, 297, 22, "F")
+    pdf.set_text_color(255, 255, 255)
+    pdf.set_font("Helvetica", "B", 14)
+    pdf.cell(0, 14, "OBJEKTUS - Revisionssicheres Montage- & Erfassungsprotokoll (DIN EN 834 / HeizkostenV)", ln=1, align="L")
+    pdf.set_text_color(30, 30, 30)
+    pdf.set_font("Helvetica", "", 10)
+    pdf.ln(4)
+    pdf.cell(0, 7, f"Liegenschaft: {liegenschaft} | Erstellt am: {datetime.now().strftime('%d.%m.%Y %H:%M Uhr')} | Positionen: {len(df_protokoll)}", ln=1)
+    pdf.ln(2)
+    spalten = [("NE / Whg", 28), ("Raum / Lage", 36), ("Heizkoerper-Typ", 44), ("Masse (mm)", 28), ("Watt 75/65", 22), ("KQ / KC", 26), ("HKV-Herst. & SN", 45), ("Status & Zeitstempel", 48)]
+    pdf.set_fill_color(230, 238, 248)
+    pdf.set_font("Helvetica", "B", 8)
+    for titel, breite in spalten:
+        pdf.cell(breite, 8, titel, border=1, fill=True)
+    pdf.ln()
+    pdf.set_font("Helvetica", "", 8)
+    for _, r in df_protokoll.iterrows():
+        ne = str(r.get("nutzungseinheit") or r.get("sap_equipment_id") or "-")[:16]
+        raum = f"{r.get('raum_bezeichnung') or '-'} ({r.get('montage_ort') or '-'})"[:22]
+        typ = str(r.get("typ") or "-")[:26]
+        masse = f"{r.get('bauhoehe_mm') or 0}x{r.get('baulaenge_mm') or 0}x{r.get('bautiefe_mm') or 0}"
+        watt = f"{r.get('leistung_75_65_20') or 0} W"
+        kq_kc = f"{format_de_zahl(r.get('kq_wert'), 3)} / {format_de_zahl(r.get('kc_wert'), 2)}"
+        hkv_info = f"{r.get('hkv_hersteller') or '-'} | {r.get('hkv_seriennummer') or '-'}"[:27]
+        stat = f"{r.get('pruef_status') or '-'} ({str(r.get('erfasst_am') or '')[:16]})"[:30]
+        for val, (_, breite) in zip([ne, raum, typ, masse, watt, kq_kc, hkv_info, stat], spalten):
+            pdf.cell(breite, 7, val, border=1)
+        pdf.ln()
+    return bytes(pdf.output())
+
+st.markdown("""
+<div class="objektus-banner">
+    <div style="font-size:1.35rem; font-weight:700;">🏢 OBJEKTUS | Heizkörper- & HKV-Bestandsaufnahme</div>
+    <div style="font-size:0.88rem; opacity:0.9;">Rechtssichere Erfassung nach DIN EN 442, DIN EN 834, MessEG/MessEV & HeizkostenV</div>
+</div>
+""", unsafe_allow_html=True)
+
+tab_monteur, tab_buero = st.tabs(["👷 Monteur vor Ort (Checkliste & Scan)", "🖥️ Büro-Zentrale (Prüfung, SAP & PDF)"])
+
+@st.cache_data(ttl=20)
+def lade_daten():
+    res = supabase.table("gescannte_heizkoerper_sap").select("*").order("id", desc=False).execute()
+    return pd.DataFrame(res.data) if res.data else pd.DataFrame()
+
+df_alle = lade_daten()
+if not df_alle.empty:
+    for sp in ["liegenschaft", "haus_bezeichnung", "nutzungseinheit", "raum_bezeichnung", "montage_ort", "hkv_seriennummer", "erfasst_am", "notiz"]:
+        if sp not in df_alle.columns:
+            df_alle[sp] = ""
 with tab_monteur:
     if df_alle.empty:
         st.info("Noch keine Liegenschafts-Checkliste angelegt. Bitte zuerst in der Büro-Zentrale eine Liegenschaft importieren oder anlegen.")
