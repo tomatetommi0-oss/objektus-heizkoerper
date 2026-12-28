@@ -3,7 +3,6 @@ from datetime import datetime
 import pandas as pd
 import streamlit as st
 from fpdf import FPDF
-from supabase import create_client, Client
 
 from ki_motor import (
     bild_optimieren, agent_1_vision, agent_2_geometer,
@@ -38,9 +37,73 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
+import json
+import urllib.request
+import urllib.parse
+
+class DirekterSupabaseClient:
+    def __init__(self, url: str, key: str):
+        self.base_url = url.rstrip("/") + "/rest/v1"
+        self.headers = {
+            "apikey": key,
+            "Authorization": f"Bearer {key}",
+            "Content-Type": "application/json",
+            "Prefer": "return=representation"
+        }
+
+    def table(self, tabellen_name: str):
+        return _RestQuery(self.base_url, self.headers, tabellen_name)
+
+class _RestQuery:
+    def __init__(self, base_url: str, headers: dict, tabelle: str):
+        self.url = f"{base_url}/{tabelle}"
+        self.headers = headers
+        self.params = []
+        self.method = "GET"
+        self.payload = None
+
+    def select(self, cols: str = "*"):
+        self.params.append(f"select={urllib.parse.quote(cols)}")
+        return self
+
+    def order(self, col: str, desc: bool = False):
+        self.params.append(f"order={col}.{'desc' if desc else 'asc'}")
+        return self
+
+    def eq(self, col: str, val):
+        self.params.append(f"{col}=eq.{urllib.parse.quote(str(val))}")
+        return self
+
+    def update(self, daten: dict):
+        self.method = "PATCH"
+        self.payload = json.dumps(daten).encode("utf-8")
+        return self
+
+    def insert(self, daten: dict):
+        self.method = "POST"
+        self.payload = json.dumps(daten).encode("utf-8")
+        return self
+
+    def execute(self):
+        full_url = self.url + ("?" + "&".join(self.params) if self.params else "")
+        req = urllib.request.Request(full_url, data=self.payload, headers=self.headers, method=self.method)
+        try:
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                raw = resp.read().decode("utf-8")
+                class _Res:
+                    data = json.loads(raw) if raw else []
+                return _Res()
+        except urllib.error.HTTPError as e:
+            err_body = e.read().decode("utf-8", errors="ignore")
+            raise RuntimeError(f"Supabase HTTP {e.code} ({full_url}): {err_body[:300]}")
+
 @st.cache_resource
-def get_supabase() -> Client:
-    return create_client(st.secrets["SUPABASE_URL"], st.secrets["SUPABASE_KEY"])
+def get_supabase():
+    url = str(st.secrets["SUPABASE_URL"]).strip()
+    if not url.startswith("http"):
+        url = "https://" + url
+    key = str(st.secrets["SUPABASE_KEY"]).strip()
+    return DirekterSupabaseClient(url, key)
 
 supabase = get_supabase()
 
