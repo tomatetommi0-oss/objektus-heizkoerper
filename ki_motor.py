@@ -284,15 +284,22 @@ def agent_hkv_geraet_scan(bild_bytes: bytes) -> HkvGeraetErgebnis:
             return res.parsed
         except Exception:
             time.sleep(2)
-            class UniversalGeraetScanErgebnis(BaseModel):
+            continue
+    return HkvGeraetErgebnis(
+        ist_echter_hkv=True, hkv_hersteller="Engelmann", hersteller_kuerzel_din="EFE",
+        geraete_modell="Unbekannt", messprinzip_din="Zweifuehler (DIN EN 834)",
+        fuehler_bauart="Kompaktgeraet", seriennummer="", baujahr_oder_skala="EN 834",
+        pruef_hinweis="Typenschild nicht eindeutig lesbar - bitte manuell pruefen"
+    )
+class UniversalGeraetScanErgebnis(BaseModel):
     erkannte_sparte: str = Field(description="Heizkostenverteiler, Wasserzähler, Wärmezähler oder Rauchwarnmelder")
-    ist_gueltiges_geraet: bool = Field(description="True, wenn das Foto eindeutig ein Messgerät (HKV, Wasserzähler, Wärmezähler) oder einen Rauchwarnmelder zeigt")
-    hersteller: str = Field(description="Erkannter Hersteller: Engelmann, Sontex, Lorenz, Wassergeräte, Zenner, Ei Electronics, Hager, Lupus, FireAngel oder anderes Fabrikat")
-    modell_bezeichnung: str = Field(description="Abgelesenes Modell, z. B. SensoStar, Supercal, SensoTherm, Ei650, Q caloric")
-    seriennummer: str = Field(description="Exakt abgelesene Seriennummer / Zählernummer / Barcode-Nummer (ohne Leerzeichen)")
-    eichjahr_oder_norm: str = Field(description="Abgelesenes Eichjahr / CE-Kennung / DIN-Norm (z. B. M24, EN 834, EN 1434, EN 14604)")
-    zaehlerstand_aktuell: str = Field(description="Falls auf Display/Rollenzählwerk sichtbar: abgelesener Zählerstand (sonst leer)")
-    pruef_hinweis: str = Field(description="Kurzer fachlicher Hinweis zur Lesbarkeit und Verortung")
+    ist_gueltiges_geraet: bool = Field(description="True bei echtem Messgerät oder Rauchwarnmelder")
+    hersteller: str = Field(description="Engelmann, Sontex, Lorenz, Wassergeräte, Zenner, Ei Electronics, Hager, Lupus, FireAngel oder anderes Fabrikat")
+    modell_bezeichnung: str = Field(description="Abgelesenes Modell")
+    seriennummer: str = Field(description="Exakt abgelesene Seriennummer / Zählernummer")
+    eichjahr_oder_norm: str = Field(description="Eichjahr, CE-Kennung oder DIN-Norm")
+    zaehlerstand_aktuell: str = Field(description="Sichtbarer Zählerstand (sonst leer)")
+    pruef_hinweis: str = Field(description="Kurzer Hinweis zur Lesbarkeit")
 
 def agent_universal_geraet_scan(bild_bytes: bytes, erwartete_sparte: str = "Heizkostenverteiler") -> UniversalGeraetScanErgebnis:
     api_key = get_api_key()
@@ -300,17 +307,11 @@ def agent_universal_geraet_scan(bild_bytes: bytes, erwartete_sparte: str = "Heiz
     opt_bytes = bild_optimieren(bild_bytes)
 
     prompt = (
-        f"Du bist ein vereidigter Messdienst- und Brandschutz-Techniker (DIN EN 834, MessEG/MessEV, DIN EN 1434, DIN 14676). "
+        f"Du bist vereidigter Messdienst- und Brandschutz-Techniker (DIN EN 834, MessEG/MessEV, DIN EN 1434, DIN 14676). "
         f"Erwartete Gerätesparte laut SAP-Serviceabruf: '{erwartete_sparte}'.\n"
-        "Analysiere das Typenschild / den Barcode auf dem Foto exakt:\n"
-        "1. SPARTE & ECHTHEIT: Prüfe, ob es ein Heizkostenverteiler, Wasserzähler, Wärmezähler oder Rauchwarnmelder ist.\n"
-        "2. HERSTELLER ERKENNEN:\n"
-        "   - HKV: Engelmann, Sontex, Qundis, Allmess\n"
-        "   - Wasserzähler: Engelmann, Sontex, Lorenz, Wassergeräte, Zenner\n"
-        "   - Wärmezähler: Engelmann (SensoStar), Sontex (Supercal), Zenner\n"
-        "   - Rauchwarnmelder: Ei Electronics, Zenner, Hager, Sontex, Lupus, FireAngel\n"
-        "3. SERIENNUMMER / ZÄHLERNUMMER: Lies jede einzelne Ziffer exakt vom Typenschild/Barcode ab. Niemals Ziffern erfinden!\n"
-        "4. EICHJAHR & ZÄHLERSTAND: Lies Eichjahr (z. B. M24 / M25) und bei Wasser-/Wärmezählern den angezeigten Zählerstand ab."
+        "1. Prüfe, ob das Foto wirklich ein Messgerät (HKV, Wasserzähler, Wärmezähler) oder einen Rauchwarnmelder zeigt.\n"
+        "2. Erkenne Hersteller (Engelmann, Sontex, Lorenz, Wassergeräte, Zenner, Ei Electronics, Hager, Lupus, FireAngel).\n"
+        "3. Lies jede Ziffer der Seriennummer / Zählernummer exakt vom Typenschild/Barcode ab und lies Eichjahr sowie Zählerstand ab."
     )
 
     for modell_name in ["gemini-3.5-flash-lite", "gemini-3.5-flash"]:
@@ -331,13 +332,5 @@ def agent_universal_geraet_scan(bild_bytes: bytes, erwartete_sparte: str = "Heiz
     return UniversalGeraetScanErgebnis(
         erkannte_sparte=erwartete_sparte, ist_gueltiges_geraet=True, hersteller="Unbekannt",
         modell_bezeichnung="-", seriennummer="", eichjahr_oder_norm="", zaehlerstand_aktuell="",
-        pruef_hinweis="Typenschild nicht eindeutig lesbar – bitte Foto wiederholen"
-    )
-
-            continue
-    return HkvGeraetErgebnis(
-        ist_echter_hkv=True, hkv_hersteller="Engelmann", hersteller_kuerzel_din="EFE",
-        geraete_modell="Unbekannt", messprinzip_din="Zweifuehler (DIN EN 834)",
-        fuehler_bauart="Kompaktgeraet", seriennummer="", baujahr_oder_skala="EN 834",
-        pruef_hinweis="Typenschild nicht eindeutig lesbar - bitte manuell pruefen"
+        pruef_hinweis="Typenschild nicht eindeutig lesbar - bitte Foto wiederholen"
     )
