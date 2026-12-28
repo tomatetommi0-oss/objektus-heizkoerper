@@ -205,8 +205,26 @@ def erstelle_montage_pdf(df_protokoll: pd.DataFrame, titel_info: str) -> bytes:
 st.markdown("""
 <div class="objektus-banner" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;">
     <div style="display:flex; align-items:center; gap:14px;">
-        <div style="font-size:1.85rem; font-weight:800; letter-spacing:-0.6px; line-height:1.05; text-transform:lowercase;">objektus</div>
+        <div style="background:#FFFFFF; padding:6px 14px; border-radius:8px; display:inline-flex; align-items:center; box-shadow:0 1px 4px rgba(0,0,0,0.12);">
+    <svg width="168" height="44" viewBox="0 0 210 56" fill="none" xmlns="http://w3.org">
+        <defs>
+            <linearGradient id="objArcGrad" x1="20" y1="6" x2="20" y2="50" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#183868"/>
+                <stop offset="52%" stop-color="#274E8A"/>
+                <stop offset="100%" stop-color="#C0392B"/>
+            </linearGradient>
+        </defs>
+        <!-- Äußerer großer Halbkreis-Bogen (Dunkelblau zu Rot) -->
+        <path d="M 38 7 A 23 23 0 1 0 38 49" stroke="url(#objArcGrad)" stroke-width="3.6" stroke-linecap="round" fill="none"/>
+        <!-- Innerer kleinerer Halbkreis-Bogen (Petrol / Türkisblau) -->
+        <path d="M 36 14 A 15 15 0 1 0 36 42" stroke="#2D7A7E" stroke-width="3.0" stroke-linecap="round" fill="none"/>
+        <!-- Kleingeschriebener Schriftzug objektus -->
+        <text x="27" y="36" fill="#183868" font-family="'Segoe UI', Arial, sans-serif" font-size="27" font-weight="700" letter-spacing="-0.5">objektus</text>
+    </svg>
+</div>
     </div>
+    <div style="font-size:0.86rem; opacity:0.95;">sap business one außendienst · heizkostenverteiler · wasserzähler · wärmezähler · rauchwarnmelder</div>
+</div>
     <div style="font-size:0.85rem; opacity:0.92;">sap business one außendienst · heizkostenverteiler · wasserzähler · wärmezähler · rauchwarnmelder</div>
 </div>
 """, unsafe_allow_html=True)
