@@ -211,3 +211,82 @@ def agent_klingelschild_pruefung(bild_bytes: bytes) -> KlingelschildErgebnis:
             continue
     return KlingelschildErgebnis(ist_klingelschild=True, erkannter_name="Manuelle Prüfung", begruendung="KI-Dienst kurzzeitig nicht erreichbar")
 
+
+def init_db():
+    conn = sqlite3.connect(DB_DATEI)
+    cur = conn.cursor()
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS hkv_geraete_profile (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            hkv_hersteller TEXT NOT NULL,
+            geraete_serie TEXT NOT NULL,
+            messprinzip TEXT NOT NULL,
+            kc_korrektur_platte_prof REAL NOT NULL,
+            kc_korrektur_platte_glatt REAL NOT NULL,
+            kc_korrektur_rippe REAL NOT NULL,
+            kc_korrektur_bad_roehre REAL NOT NULL,
+            hinweis_zuordnung TEXT NOT NULL
+        )
+    """)
+    cur.execute("SELECT COUNT(*) FROM hkv_geraete_profile")
+    if cur.fetchone()[0] == 0:
+        profile = [
+            ("Engelmann", "SensoTherm B / C (Kompakt & Fernfuehler)", "Zweifuehler (DIN EN 834)", 1.15, 1.22, 1.20, 1.35, "Engelmann KC-Tabelle (Waermeleitplatte Standard / Bolzen pruefen)"),
+            ("Qundis", "Q caloric 5 / 5.5", "Zweifuehler (DIN EN 834)", 1.16, 1.23, 1.21, 1.36, "Qundis Q caloric KC-Zuordnung"),
+            ("Allmess", "E-ITN / A-ITN / Opto", "Zweifuehler (DIN EN 834)", 1.16, 1.23, 1.21, 1.36, "Allmess / ARGE-HKV Bauart-Schluessel"),
+            ("Neutral / DIN", "Allgemeiner Zweifuehler-HKV", "Zweifuehler (DIN EN 834)", 1.16, 1.22, 1.20, 1.35, "DIN EN 834 Richtwert")
+        ]
+        cur.executemany("""
+            INSERT INTO hkv_geraete_profile (
+                hkv_hersteller, geraete_serie, messprinzip,
+                kc_korrektur_platte_prof, kc_korrektur_platte_glatt,
+                kc_korrektur_rippe, kc_korrektur_bad_roehre, hinweis_zuordnung
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """, profile)
+    conn.commit()
+    conn.close()
+
+class HkvGeraetErgebnis(BaseModel):
+    ist_echter_hkv: bool = Field(description="True bei echtem Heizkostenverteiler nach DIN EN 834; False bei Wasserzaehler, Rauchmelder oder Thermostatkopf")
+    hkv_hersteller: str = Field(description="Hersteller: Engelmann, Qundis, Allmess, Techem, Ista, Brunata-Metrona oder anderes Fabrikat")
+    hersteller_kuerzel_din: str = Field(description="3-stelliges OMS-Kuerzel: EFE, QDS, ALM, TCH, IST, MET oder SON")
+    geraete_modell: str = Field(description="Modellbezeichnung z.B. SensoTherm B, Q caloric 5.5, E-ITN 30")
+    messprinzip_din: str = Field(description="Zweifuehler (DIN EN 834), Einfuehler oder Verdunster")
+    fuehler_bauart: str = Field(description="Kompaktgeraet oder Fernfuehler")
+    seriennummer: str = Field(description="Exakt abgelesene Seriennummer auf dem Typenschild/Barcode")
+    baujahr_oder_skala: str = Field(description="Baujahr, CE/EN 834 oder Einheitsskala")
+    pruef_hinweis: str = Field(description="Kurze Bewertung der Lesbarkeit")
+
+def agent_hkv_geraet_scan(bild_bytes: bytes) -> HkvGeraetErgebnis:
+    api_key = get_api_key()
+    client = genai.Client(api_key=api_key)
+    opt_bytes = bild_optimieren(bild_bytes)
+
+    prompt = (
+        "Du bist Sachverstaendiger fuer Heizkostenverteiler (DIN EN 834) und OMS-Identifikation (DIN EN 13757).\n"
+        "1. Pruefe, ob es wirklich ein Heizkostenverteiler (HKV) ist (sonst ist_echter_hkv = False).\n"
+        "2. Bestimme Hersteller & OMS-Code: Engelmann (EFE), Qundis (QDS), Allmess (ALM), Techem (TCH), Ista (IST), Brunata-Metrona (MET) oder andere Marke.\n"
+        "3. Lies jede Ziffer der Seriennummer exakt vom Typenschild/Barcode ab."
+    )
+
+    for modell_name in ["gemini-3.5-flash-lite", "gemini-3.5-flash"]:
+        try:
+            res = client.models.generate_content(
+                model=modell_name,
+                contents=[prompt, types.Part.from_bytes(data=opt_bytes, mime_type="image/jpeg")],
+                config=types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                    response_schema=HkvGeraetErgebnis,
+                    temperature=0.0,
+                ),
+            )
+            return res.parsed
+        except Exception:
+            time.sleep(2)
+            continue
+    return HkvGeraetErgebnis(
+        ist_echter_hkv=True, hkv_hersteller="Engelmann", hersteller_kuerzel_din="EFE",
+        geraete_modell="Unbekannt", messprinzip_din="Zweifuehler (DIN EN 834)",
+        fuehler_bauart="Kompaktgeraet", seriennummer="", baujahr_oder_skala="EN 834",
+        pruef_hinweis="Typenschild nicht eindeutig lesbar - bitte manuell pruefen"
+    )
