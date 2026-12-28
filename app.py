@@ -106,7 +106,7 @@ def foto_auf_max_kb(bild_bytes: bytes, max_kb: int = 280) -> bytes:
             faktor = 1024.0 / float(max(w, h))
             img = img.resize((int(w * faktor), int(h * faktor)), Image.Resampling.LANCZOS)
         daten = bild_bytes
-             for qual in (85, 70, 55, 40):
+        for qual in (85, 70, 55, 40):
             buf = io.BytesIO()
             img.save(buf, format="JPEG", quality=qual, optimize=True)
             daten = buf.getvalue()
