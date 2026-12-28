@@ -347,51 +347,85 @@ with tab_monteur:
                         st.warning("DIN-14676-Hinweis: Raumfläche liegt über 60 m² – bitte zweiten Rauchwarnmelder im Raum prüfen!")
 
                     scan_data = st.session_state.get(f"scan_res_{eq_id}")
+                    hk_modus = "geschlossen"
+                    vt_gruppe, vt_profil, vt_typ_man = "Plattenheizkörper", "Profiliert (mit Sicken)", str(vorlage.get("typ") or "Typ 22")
+                    vt_h, vt_l = int(vorlage.get("bauhoehe_mm") or 600), int(vorlage.get("baulaenge_mm") or 1000)
+
                     if sparte == "Heizkostenverteiler":
                         vorgabe_typ = str(vorlage.get("typ") or "").strip()
-                        if vorgabe_typ:
-                            st.info(f"📋 Bestandsdaten: {vorgabe_typ} ({vorlage.get('bauhoehe_mm')}x{vorlage.get('baulaenge_mm')} mm)")
-                            c_m1, c_m2 = st.columns(2)
-                            if c_m1.button("✅ Vorhandene Daten übernehmen", key=f"m_ok_{eq_id}", use_container_width=True): st.session_state[f"hk_m_{eq_id}"] = "ok"
-                            if c_m2.button("📸 Heizkörper neu aufnehmen", key=f"m_neu_{eq_id}", use_container_width=True): st.session_state[f"hk_m_{eq_id}"] = "neu"
+                        hat_vorgabe = bool(vorgabe_typ and int(vorlage.get("bauhoehe_mm") or 0) > 0)
 
-                        st.markdown("**Heizkörper-Erkennung (VisualTherm DIN EN 442):**")
-                        vorgabe_typ = str(vorlage.get("typ") or "").strip()
-                        if vorgabe_typ:
-                            st.info(f"SAP-Vorgabe: **{vorgabe_typ}** ({vorlage.get('bauhoehe_mm') or 0} × {vorlage.get('baulaenge_mm') or 0} × {vorlage.get('bautiefe_mm') or 0} mm)")
+                        if hat_vorgabe:
+                            st.info(
+                                f"📋 **SAP Business One Vorgabe:** {vorgabe_typ} · "
+                                f"{vorlage.get('bauhoehe_mm')}×{vorlage.get('baulaenge_mm')}×{vorlage.get('bautiefe_mm') or 100} mm · "
+                                f"KQ: {format_de_zahl(vorlage.get('kq_wert'), 3)} · KC: {format_de_zahl(vorlage.get('kc_wert'), 2)}"
+                            )
+                            m_col1, m_col2 = st.columns(2)
+                            if m_col1.button(
+                                "✅ Vorhandene SAP-Daten übernehmen",
+                                key=f"mod_ok_{eq_id}",
+                                type="primary" if st.session_state.get(f"hk_mod_{eq_id}", "übernehmen") == "übernehmen" else "secondary",
+                                use_container_width=True
+                            ):
+                                st.session_state[f"hk_mod_{eq_id}"] = "übernehmen"
+                                st.rerun()
+                            if m_col2.button(
+                                "✏️ Abweichung / Bitte Daten neu eingeben",
+                                key=f"mod_neu_{eq_id}",
+                                type="primary" if st.session_state.get(f"hk_mod_{eq_id}", "übernehmen") == "eingabe" else "secondary",
+                                use_container_width=True
+                            ):
+                                st.session_state[f"hk_mod_{eq_id}"] = "eingabe"
+                                st.rerun()
+                            hk_modus = st.session_state.get(f"hk_mod_{eq_id}", "übernehmen")
+                        else:
+                            st.warning("⚠️ Keine Heizkörper-Einträge aus SAP Business One vorhanden.")
+                            if st.button(
+                                "📝 Bitte Heizkörper-Daten eingeben" if not st.session_state.get(f"hk_offen_{eq_id}", False) else "🔼 Eingabemaske wieder schließen",
+                                key=f"btn_open_hk_{eq_id}",
+                                type="primary",
+                                use_container_width=True
+                            ):
+                                st.session_state[f"hk_offen_{eq_id}"] = not st.session_state.get(f"hk_offen_{eq_id}", False)
+                                st.rerun()
+                            hk_modus = "eingabe" if st.session_state.get(f"hk_offen_{eq_id}", False) else "geschlossen"
 
-                        vt1, vt2 = st.columns(2)
-                        vt_gruppe = vt1.selectbox("Heizkörper-Gruppe", VISUALTHERM_GRUPPEN, key=f"vt_grp_{eq_id}")
-                        vt_profil = vt2.selectbox("Formmerkmal", ["Profiliert (mit Sicken)", "Glatt / Plan", "Säulen / Glieder", "Rundrohre / Sprossen", "Lamellen / Konvektor"], key=f"vt_prof_{eq_id}")
-                        vt3, vt4, vt5 = st.columns(3)
-                        vt_typ_man = vt3.text_input("Typ / Glieder", value=vorgabe_typ or "Typ 22", key=f"vt_typ_{eq_id}")
-                        vt_h = vt4.number_input("Höhe (mm)", min_value=100, max_value=3000, value=int(vorlage.get("bauhoehe_mm") or 600), step=50, key=f"vt_h_{eq_id}")
-                        vt_l = vt5.number_input("Länge (mm)", min_value=200, max_value=4000, value=int(vorlage.get("baulaenge_mm") or 1000), step=50, key=f"vt_l_{eq_id}")
+                        if hk_modus == "eingabe":
+                            st.markdown("**Heizkörper-Daten eingeben (VisualTherm DIN EN 442 & Foto-Erkennung):**")
+                            vt1, vt2 = st.columns(2)
+                            vt_gruppe = vt1.selectbox("Heizkörper-Gruppe", VISUALTHERM_GRUPPEN, key=f"vt_grp_{eq_id}")
+                            vt_profil = vt2.selectbox("Formmerkmal", ["Profiliert (mit Sicken)", "Glatt / Plan", "Säulen / Glieder", "Rundrohre / Sprossen", "Lamellen / Konvektor"], key=f"vt_prof_{eq_id}")
+                            vt3, vt4, vt5 = st.columns(3)
+                            vt_typ_man = vt3.text_input("Typ / Glieder", value=vorgabe_typ or "Typ 22", key=f"vt_typ_{eq_id}")
+                            vt_h = vt4.number_input("Höhe (mm)", min_value=100, max_value=3000, value=int(vorlage.get("bauhoehe_mm") or 600), step=50, key=f"vt_h_{eq_id}")
+                            vt_l = vt5.number_input("Länge (mm)", min_value=200, max_value=4000, value=int(vorlage.get("baulaenge_mm") or 1000), step=50, key=f"vt_l_{eq_id}")
 
-                        f_col1, f_col2 = st.columns(2)
-                        hk_foto_1 = f_col1.file_uploader("📷 Heizkörper Foto 1", type=["jpg", "jpeg", "png", "webp", "heic"], key=f"hk_f1_{eq_id}")
-                        hk_foto_2 = f_col2.file_uploader("📷 Heizkörper Foto 2", type=["jpg", "jpeg", "png", "webp", "heic"], key=f"hk_f2_{eq_id}")
-                        if (hk_foto_1 or hk_foto_2) and st.button("🤖 Heizkörper-Erkennung starten", key=f"hk_btn_{eq_id}", type="primary", use_container_width=True):
-                            with st.spinner("Analysiere Heizkörper (max. 280 KB)..."):
-                                try:
-                                    opt_b = [foto_auf_max_kb(f.getvalue(), 280) for f in [hk_foto_1, hk_foto_2] if f]
-                                    vis = agent_1_vision(opt_b)
-                                    geo = agent_2_geometer(vis)
-                                    kat = agent_3_katalog_pruefung(
-                                        vis.heizkoerper_gruppe, vis.typ_erkannt,
-                                        geo["bauhoehe_mm"], geo["berechnete_laenge_mm"], geo["bautiefe_mm"],
-                                        vis.front_beschaffenheit, vis.anzahl_lagen, vis.anzahl_konvektoren,
-                                        str(vorlage.get("hkv_hersteller") or "Engelmann")
-                                    )
-                                    st.session_state[f"scan_res_{eq_id}"] = {"vis": vis.model_dump(), "geo": geo, "kat": kat}
-                                    scan_data = st.session_state[f"scan_res_{eq_id}"]
-                                    st.success(f"Erkannt: **{vis.heizkoerper_gruppe} – {kat['typ']}** ({geo['bauhoehe_mm']}×{geo['berechnete_laenge_mm']} mm) | Match: **{kat['match_prozent']} %**")
-                                except Exception as ex:
-                                    st.error(f"Fehler beim Foto-Scan: {ex}")
+                            f_col1, f_col2 = st.columns(2)
+                            hk_foto_1 = f_col1.file_uploader("📷 Heizkörper Foto 1", type=["jpg", "jpeg", "png", "webp", "heic"], key=f"hk_f1_{eq_id}")
+                            hk_foto_2 = f_col2.file_uploader("📷 Heizkörper Foto 2", type=["jpg", "jpeg", "png", "webp", "heic"], key=f"hk_f2_{eq_id}")
+                            if (hk_foto_1 or hk_foto_2) and st.button("🤖 Heizkörper-Erkennung starten", key=f"hk_btn_{eq_id}", type="primary", use_container_width=True):
+                                with st.spinner("Analysiere Heizkörper (max. 280 KB)..."):
+                                    try:
+                                        opt_b = [foto_auf_max_kb(f.getvalue(), 280) for f in [hk_foto_1, hk_foto_2] if f]
+                                        vis = agent_1_vision(opt_b)
+                                        geo = agent_2_geometer(vis)
+                                        kat = agent_3_katalog_pruefung(
+                                            vis.heizkoerper_gruppe, vis.typ_erkannt,
+                                            geo["bauhoehe_mm"], geo["berechnete_laenge_mm"], geo["bautiefe_mm"],
+                                            vis.front_beschaffenheit, vis.anzahl_lagen, vis.anzahl_konvektoren,
+                                            str(vorlage.get("hkv_hersteller") or "Engelmann")
+                                        )
+                                        st.session_state[f"scan_res_{eq_id}"] = {"vis": vis.model_dump(), "geo": geo, "kat": kat}
+                                        scan_data = st.session_state[f"scan_res_{eq_id}"]
+                                        st.success(f"Erkannt: **{vis.heizkoerper_gruppe} – {kat['typ']}** ({geo['bauhoehe_mm']}×{geo['berechnete_laenge_mm']} mm) | Match: **{kat['match_prozent']} %**")
+                                    except Exception as ex:
+                                        st.error(f"Fehler beim Foto-Scan: {ex}")
 
-                        if scan_data:
-                            kat = scan_data["kat"]
-                            st.info(f"DIN EN 834: Pflicht-HKV: **{kat['anzahl_hkv_pflicht']}** | KQ: **{format_de_zahl(kat['kq_wert'], 4)}** | KC: **{format_de_zahl(kat['kc_wert_richtwert'], 3)}** | Höhe: **{kat['montage_hoehe_vorgabe']}**")
+                            if scan_data:
+                                kat = scan_data["kat"]
+                                st.info(f"DIN EN 834: Pflicht-HKV: **{kat['anzahl_hkv_pflicht']}** | KQ: **{format_de_zahl(kat['kq_wert'], 4)}** | KC: **{format_de_zahl(kat['kc_wert_richtwert'], 3)}** | Höhe: **{kat['montage_hoehe_vorgabe']}**")
+
                     st.markdown(f"**Neues Gerät einscannen ({sparte} – SAP-Vorgabe & Pflicht-Scan):**")
                     sap_hersteller = str(vorlage.get("hkv_hersteller") or "Engelmann")
                     st.text_input(f"{sparte}-Hersteller (Vorgabe aus SAP Business One)", value=sap_hersteller, disabled=True, key=f"sap_hst_{eq_id}")
@@ -439,6 +473,8 @@ with tab_monteur:
                     if st.button("💾 Rechtssicher speichern & abschließen", key=f"save_{eq_id}", type="primary", use_container_width=True):
                         if not din_bestaetigt:
                             st.error(f"Bitte bestätige die Prüfung nach {norm_text}.")
+                        elif sparte == "Heizkostenverteiler" and hk_modus == "geschlossen":
+                            st.error("🚨 Pflichtfeld: Bitte zuerst auf 'Bitte Heizkörper-Daten eingeben' klicken und den Heizkörper erfassen!")
                         elif "Direkt tauschbar" in tausch_akt and not gescannte_sn.strip():
                             st.error(f"Pflichtfeld: Bitte zuerst die {sparte}-Seriennummer oben per Kamera einscannen!")
                         else:
